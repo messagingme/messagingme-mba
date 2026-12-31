@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   avertissementAllumageMeta, cibleDisparue, confirmationEteindreMba, confirmationQuitterMba, delaiHeuresDe, lireEtatRepondeur,
-  lireRepondeurAgentId, modeEffectifDesReglages, positionGrisee, repondeurAutomatique, type EtatRepondeur,
+  lireRepondeurAgentId, modeEffectifDesReglages, nomDeLaPlage, positionGrisee, repondeurAutomatique, type EtatRepondeur,
 } from './repondeur';
 
 const fr = (f: string): string => f;
 
 const ETAT: EtatRepondeur = {
-  mode: 'agent', modeEffectif: 'agent', agentId: 'ag-lea', workflowId: null, adresseId: null, delaiS: 86400,
+  mode: 'agent', modeEffectif: 'agent', agentId: 'ag-lea', workflowId: null, adresseId: null, delaiS: 86400, agentPlage: 'toujours',
   mbaAllume: true, mbaConfigurable: true, modeleDisponible: true,
   agentsActifs: [{ id: 'ag-lea', label: 'Léa' }], scenariosPublies: [{ id: 'wf-1', name: 'Bienvenue' }],
   adressesActives: [{ id: 'ad-1', url: 'https://app.exemple.fr/hooks' }],
@@ -84,6 +84,14 @@ describe('ce que la carte dit', () => {
     const lu = lireEtatRepondeur(ancien);
     expect(lu?.adressesActives).toEqual([]);
     expect(positionGrisee('application', lu!, fr)).toMatchObject({ lien: '/developers/evenements' });
+  });
+
+  it('🔴 la plage de l’agent (0401) : lue telle quelle ; une API qui ne la rend pas, ou une valeur inconnue, se lit `null` (aucun choix à l’écran)', () => {
+    expect(lireEtatRepondeur({ ...ETAT, agentPlage: 'ferme' })?.agentPlage).toBe('ferme');
+    const { agentPlage: _sans, ...ancien } = ETAT;
+    expect(lireEtatRepondeur(ancien)?.agentPlage).toBeNull();
+    expect(lireEtatRepondeur({ ...ETAT, agentPlage: 'la nuit' })?.agentPlage).toBeNull();
+    expect([nomDeLaPlage('toujours', fr), nomDeLaPlage('ferme', fr)]).toEqual(['à toute heure', 'seulement quand vous êtes fermés']);
   });
 
   it('🔴 une position qui ne peut pas répondre est GRISÉE, avec le lien qui la configure', () => {

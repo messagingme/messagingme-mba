@@ -257,6 +257,8 @@ export async function mockAccueil(
         quiRepond.workflowId = b.mode === 'scenario' ? b.workflowId : null;
         quiRepond.adresseId = b.mode === 'application' ? b.adresseId : null;
         if (b.mode === 'scenario' && typeof b.delaiHeures === 'number') quiRepond.delaiS = b.delaiHeures * 3600;
+        // La plage de l'agent (0401), comme le serveur : seule une API qui la rend la tient ; tout autre mode la remet à « toujours ».
+        if ('agentPlage' in quiRepond) quiRepond.agentPlage = b.mode === 'agent' ? (b.plage ?? quiRepond.agentPlage) : 'toujours';
         if (b.mode === 'mba') { quiRepond.mbaAllume = true; settings.mbaEnabled = true; }
         return json({ mode: b.mode });
       }

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
 import { cardCls, inputClsAuto } from '@/lib/ui';
 import { formatDate } from '@/lib/day';
@@ -12,8 +13,10 @@ import { Squelette } from '@/components/Squelette';
 import { TemplateBodyText } from '@/components/WhatsAppPreview';
 import { routeInconnue } from '@/lib/canaux-services';
 import { listAgents, type AgentResume } from '@/lib/api-agent';
-import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
-import { LibelleDAccordeon } from '@/components/AccordeonDeLigne';
+import { ScenarioDeLAutomation, ScenarioSansCadre } from '@/components/ScenarioOuvert';
+import { AccordeonDeLigne, LibelleDAccordeon } from '@/components/AccordeonDeLigne';
+import { AgentSimple } from '@/components/AgentSimple';
+import { LigneAgentEntrants } from '@/components/LigneAgentEntrants';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import {
@@ -39,6 +42,11 @@ import { delaiEnClair, etatDeLAutomation, type EtatAutomation } from '@/lib/shop
  * Le message en vigueur se voit au survol et au focus d'une ligne (spec 2026-11-20) : une bulle WhatsApp, ses données
  * remplacées par leurs exemples. Le libellé et l'état de la ligne mènent à son scénario ; l'interrupteur et le délai du
  * panier restent à part, leurs clics ne quittent pas la page.
+ *
+ * L'agent IA se crée sur place (2026-12-31) : « Créer un agent IA » ouvre le dialogue « Simple » dans l'accordéon de la
+ * relance avec agent, et son scénario s'affiche dessous, prêt et éteint. Une cinquième ligne, « Agent IA sur les messages
+ * entrants » (`LigneAgentEntrants`), n'est pas une automation de la boutique : c'est une vue du réglage « Qui répond au
+ * client » de l'Accueil, avec le même choix d'heures.
  *
  * L'attestation du consentement des clients (2026-11-20) en tête : sans elle, le serveur refuse tout allumage (409, dit
  * sur la ligne) ; la retirer éteint les trois automations, d'où la confirmation. Une API qui ne la rend pas encore : pas
@@ -82,9 +90,11 @@ const AVERTISSEMENTS: Record<AvertissementLigneShopify, readonly [string, string
  * LE CHOIX DE L'AGENT DE LA RELANCE AVEC AGENT IA (Julien, 2026-11-20) : demandé à l'allumage, parmi les agents ACTIFS, et
  * modifiable une fois allumée. Sans agent actif, l'écran dit d'en créer un.
  */
-function ChoixDeLAgent({ agents, actuel, libelle, disabled, onChoix, onAnnuler, testid }: {
+function ChoixDeLAgent({ agents, actuel, propose = null, libelle, disabled, onChoix, onAnnuler, testid }: {
   agents: AgentResume[];
   actuel: string | null;
+  /** L'agent montré d'abord dans la liste (celui que la fenêtre « Votre agent IA » vient de créer), sans rien régler. */
+  propose?: string | null;
   libelle: string;
   disabled: boolean;
   onChoix: (agentId: string) => void;
@@ -92,7 +102,8 @@ function ChoixDeLAgent({ agents, actuel, libelle, disabled, onChoix, onAnnuler, 
   testid: string;
 }) {
   const t = useT();
-  const [choisi, setChoisi] = useState<string>(actuel !== null && agents.some((a) => a.id === actuel) ? actuel : (agents[0]?.id ?? ''));
+  const connu = (id: string | null): id is string => id !== null && agents.some((a) => a.id === id);
+  const [choisi, setChoisi] = useState<string>(connu(propose) ? propose : connu(actuel) ? actuel : (agents[0]?.id ?? ''));
   return (
     <span className="flex flex-wrap items-center gap-2 text-ink-500" data-testid={testid}>
       {t('Agent IA', 'AI agent')}
@@ -193,6 +204,38 @@ function BandeauAttestation({ tenantId, attestation, onChange }: {
   );
 }
 
+/**
+ * LA FENÊTRE « VOTRE AGENT IA » (Julien, 2026-12-31) : le dialogue « Simple » d'Agent IA, joué dans l'accordéon de la
+ * ligne qui a besoin d'un agent, au lieu d'envoyer le marchand sur une autre page. `children` : ce que la ligne montre
+ * sous le dialogue une fois l'agent actif (le scénario de la relance).
+ */
+function FenetreAgent({ tenantId, fin, onActif, onFermer, children }: {
+  tenantId: string;
+  /** La phrase de fin du dialogue, qui dit la suite SUR CETTE PAGE. */
+  fin: string;
+  onActif: (agentId: string) => void;
+  onFermer: () => void;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <AccordeonDeLigne prefixe="fenetre-agent" titre={t('Votre agent IA', 'Your AI agent')} onFermer={onFermer}>
+      <div className="flex flex-col gap-4">
+        <AgentSimple
+          tenantId={tenantId} fin={fin} onQuitter={onFermer}
+          onActif={(agent) => onActif(agent.id)} onOuvrir={(agent) => router.push(`/agents?id=${encodeURIComponent(agent.id)}`)}
+        />
+        <p className="text-xs text-ink-500">
+          {t('L’entretien complet, les outils et le modèle se règlent dans Agent IA : ', 'The full interview, tools and model are set in AI agent: ')}
+          <Link href="/agents" className="text-brand-600 hover:underline" data-testid="fenetre-agent-toutes-les-options">{t('Toutes les options', 'All options')}</Link>
+        </p>
+        {children}
+      </div>
+    </AccordeonDeLigne>
+  );
+}
+
 export function AutomationsShopify({ tenantId }: { tenantId: string }) {
   const t = useT();
   /** `lecture` jusqu'à la première réponse ; `panne` si elle échoue ou ne se lit pas (une API sans la route comprise). */
@@ -209,11 +252,20 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
   /** Le scénario déplié sous sa ligne, en accordéon (2026-12-31 ; sous la liste depuis le 2026-11-20) : un seul à la fois ; `null` replié. */
   const [ouvert, setOuvert] = useState<string | null>(null);
 
+  /** La fenêtre « Votre agent IA », ouverte sous cette ligne ; `ligneAvaitSonAgent` : relevé à l'ouverture, il décide de la suite. */
+  const [fenetreAgent, setFenetreAgent] = useState<{ ligne: AutomationShopify | 'entrants'; ligneAvaitSonAgent: boolean } | null>(null);
+  /** Incrémenté quand un agent vient d'être activé : la ligne « Agent IA sur les messages entrants » relit ses agents. */
+  const [versionAgents, setVersionAgents] = useState(0);
+  /** L'agent que la fenêtre vient d'activer : proposé d'abord dans le choix de la ligne, jamais posé d'office. */
+  const [agentCree, setAgentCree] = useState<string | null>(null);
+
   const recharger = useCallback(() => lireShopify(tenantId).then((v) => setVue(v ?? 'panne')).catch(() => setVue('panne')), [tenantId]);
   useEffect(() => { void recharger(); }, [recharger]);
-  useEffect(() => {
-    listAgents(tenantId).then((a) => setAgents(a.filter((x) => x.status === 'active'))).catch(() => setAgents([]));
-  }, [tenantId]);
+  const relireAgents = useCallback(
+    () => listAgents(tenantId).then((a) => setAgents(a.filter((x) => x.status === 'active'))).catch(() => setAgents([])),
+    [tenantId],
+  );
+  useEffect(() => { void relireAgents(); }, [relireAgents]);
 
   if (vue === 'lecture') return <Squelette forme="lignes" />;
   if (vue === 'panne') {
@@ -267,8 +319,44 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
   };
 
   const fermerScenario = (): void => { setOuvert(null); void recharger(); };
-  /** Le lien d'une ligne ouvre son scénario, et le referme s'il est déjà ouvert. */
-  const basculerScenario = (workflowId: string): void => { if (ouvert === workflowId) fermerScenario(); else setOuvert(workflowId); };
+  /** Le lien d'une ligne ouvre son scénario, et le referme s'il est déjà ouvert. Un seul accordéon à la fois. */
+  const basculerScenario = (workflowId: string): void => {
+    if (ouvert === workflowId) { fermerScenario(); return; }
+    setFenetreAgent(null);
+    setOuvert(workflowId);
+  };
+  const ouvrirFenetreAgent = (ligne: AutomationShopify | 'entrants'): void => {
+    setOuvert(null);
+    setChoixOuvert(false);
+    setAgentCree(null);
+    setFenetreAgent({ ligne, ligneAvaitSonAgent: vue.lignes.some((x) => x.evenement === ligne && x.agent !== null) });
+  };
+  const fermerFenetreAgent = (): void => { setFenetreAgent(null); void recharger(); };
+  /**
+   * L'agent vient d'être activé par le dialogue : il est relu, proposé sur la ligne, et la relance qui n'avait pas encore
+   * son scénario le reçoit, ÉTEINTE (le serveur la prépare, il n'allume rien). Une relance qui a déjà son agent n'est pas
+   * touchée : c'est « Changer d'agent » qui le remplace. Un refus (une API d'avant ce geste) se dit sur la ligne : l'agent
+   * est créé quand même, et l'allumage le posera comme avant.
+   */
+  const agentActive = async (agentId: string): Promise<void> => {
+    setErreur(null);
+    // La liste d'abord, l'agent proposé ensuite : le choix de la ligne se remonte sur une liste qui le contient déjà.
+    await relireAgents();
+    setAgentCree(agentId);
+    setVersionAgents((v) => v + 1);
+    if (fenetreAgent?.ligne === LIGNE_PANIER_AGENT && !fenetreAgent.ligneAvaitSonAgent) {
+      try {
+        await reglerLigneShopify(tenantId, LIGNE_PANIER_AGENT, { actif: false, preparer: true, agentId });
+      } catch (err: unknown) {
+        setErreur({
+          evenement: LIGNE_PANIER_AGENT,
+          texte: t('Le scénario de la relance n’a pas pu être préparé : ', 'The reminder scenario could not be prepared: ')
+            + (err instanceof Error ? err.message : t('réessayez dans un instant.', 'try again shortly.')),
+        });
+      }
+    }
+    await recharger();
+  };
   const scenarioOuvert = ouvert === null ? null
     : <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={fermerScenario} />;
 
@@ -359,12 +447,29 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                   {avecAgent && sansAgent && (
                     <p className="basis-full text-ink-500" data-testid="automations-shopify-sans-agent">
                       {t('Elle demande un agent IA actif, celui qui répond au bouton « Vous avez une question ? ». ', 'It needs an active AI agent, the one that answers the “Have a question?” button. ')}
-                      <Link href="/agents" className="text-brand-600 hover:underline">{t('Créer un agent IA', 'Create an AI agent')}</Link>
+                      <Link
+                        href="/agents" className="text-brand-600 hover:underline" data-testid="automations-shopify-creer-agent"
+                        aria-expanded={fenetreAgent?.ligne === e} onClick={(ev) => { if (clicSurPlace(ev)) ouvrirFenetreAgent(e); }}
+                      >
+                        {t('Créer un agent IA', 'Create an AI agent')}
+                      </Link>
+                    </p>
+                  )}
+                  {/* Hors du cas « aucun agent actif, ligne éteinte » dit juste au-dessus : en créer un autre, ou le premier actif d'une ligne allumée. */}
+                  {avecAgent && agents !== null && !sansAgent && (
+                    <p className="basis-full text-ink-500">
+                      <Link
+                        href="/agents" className="text-brand-600 hover:underline" data-testid="automations-shopify-creer-autre-agent"
+                        aria-expanded={fenetreAgent?.ligne === e} onClick={(ev) => { if (clicSurPlace(ev)) ouvrirFenetreAgent(e); }}
+                      >
+                        {agents.length > 0 ? t('Créer un autre agent IA', 'Create another AI agent') : t('Créer un agent IA', 'Create an AI agent')}
+                      </Link>
                     </p>
                   )}
                   {avecAgent && !allumee && choixOuvert && agents !== null && agents.length > 0 && (
                     <span className="basis-full">
                       <ChoixDeLAgent
+                        key={agentCree ?? 'choix'} propose={agentCree}
                         agents={agents} actuel={l?.agent?.id ?? null} libelle={t('Allumer', 'Turn on')} disabled={enCours !== null}
                         onChoix={(agentId) => void regler(e, { actif: true, agentId })} onAnnuler={() => setChoixOuvert(false)}
                         testid="automations-shopify-choix-agent"
@@ -374,6 +479,7 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                   {avecAgent && allumee && agents !== null && agents.length > 0 && (
                     <span className="basis-full">
                       <ChoixDeLAgent
+                        key={agentCree ?? 'choix'} propose={agentCree}
                         agents={agents} actuel={l?.agent?.id ?? null} libelle={t('Changer d’agent', 'Change agent')} disabled={enCours !== null}
                         onChoix={(agentId) => void regler(e, { actif: true, agentId })} testid="automations-shopify-agent"
                       />
@@ -394,9 +500,43 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                 </li>
                 {/* L'accordéon : le scénario de la ligne, juste sous elle ; les suivantes sont repoussées plus bas. */}
                 {l !== undefined && ouvert === l.workflowId && <li className="p-2" data-testid={`automations-shopify-accordeon-${e}`}>{scenarioOuvert}</li>}
+                {fenetreAgent?.ligne === e && (
+                  <li className="p-2" data-testid={`automations-shopify-fenetre-agent-${e}`}>
+                    <FenetreAgent
+                      tenantId={tenantId} onFermer={fermerFenetreAgent} onActif={(id) => void agentActive(id)}
+                      fin={fenetreAgent.ligneAvaitSonAgent
+                        ? t('Votre agent est prêt et actif. Cette relance garde son agent actuel : pour que le nouveau réponde à sa place, choisissez-le sur sa ligne.',
+                          'Your agent is ready and active. This reminder keeps its current agent: to have the new one answer instead, pick it on its line.')
+                        : t('Votre agent est prêt et actif. Le scénario de la relance s’affiche juste en dessous : relisez-le, puis allumez « Panier abandonné avec agent IA » quand vous le voulez.',
+                          'Your agent is ready and active. The reminder scenario shows just below: review it, then turn on “Abandoned checkout with AI agent” whenever you want.')}
+                    >
+                      {/* Le scénario de la relance, sous le dialogue, dès que l'agent est actif et la ligne préparée. */}
+                      {agentCree !== null && l !== undefined && (
+                        <section className="flex flex-col gap-2" data-testid="fenetre-agent-scenario">
+                          <h3 className="text-sm font-semibold text-ink-900">{t('Le scénario de la relance', 'The reminder scenario')}</h3>
+                          <ScenarioSansCadre key={l.workflowId} tenantId={tenantId} workflowId={l.workflowId} />
+                        </section>
+                      )}
+                    </FenetreAgent>
+                  </li>
+                )}
                 </Fragment>
               );
             })}
+            {/* La cinquième ligne n'est pas une automation de la boutique : une vue de « Qui répond au client » (2026-12-31). */}
+            <LigneAgentEntrants
+              tenantId={tenantId} version={versionAgents} propose={agentCree}
+              fenetreOuverte={fenetreAgent?.ligne === 'entrants'} onCreerAgent={() => ouvrirFenetreAgent('entrants')}
+            />
+            {fenetreAgent?.ligne === 'entrants' && (
+              <li className="p-2" data-testid="automations-shopify-fenetre-agent-entrants">
+                <FenetreAgent
+                  tenantId={tenantId} onFermer={fermerFenetreAgent} onActif={(id) => void agentActive(id)}
+                  fin={t('Votre agent est prêt et actif. Il est proposé sur la ligne « Agent IA sur les messages entrants », juste au-dessus : allumez-la pour qu’il réponde à vos clients.',
+                    'Your agent is ready and active. It is offered on the “AI agent on incoming messages” line, just above: turn it on to have it answer your customers.')}
+                />
+              </li>
+            )}
           </ul>
           {/* Le repli : un scénario ouvert dont la ligne n'est pas (encore) dans la liste se montre quand même. */}
           {ouvert !== null && !vue.lignes.some((x) => x.workflowId === ouvert) && <div className="mt-4">{scenarioOuvert}</div>}

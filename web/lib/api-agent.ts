@@ -1,6 +1,6 @@
 import { request } from './http';
 import { lireMessagesTenus, type MessagesTenus } from './chiffres-canaux';
-import { lireEtatRepondeur, lireRepondeurAgentId, type EtatRepondeur } from './repondeur';
+import { lireEtatRepondeur, lireRepondeurAgentId, type EtatRepondeur, type PlageAgent } from './repondeur';
 
 /** Une règle d'arrêt déclarée sur la fiche d'un agent. Son `code` devient le handle `sortie:<code>` du bloc. */
 export interface SortieAgent {
@@ -111,7 +111,8 @@ export async function lireQuiRepond(tenantId: string): Promise<EtatRepondeur | n
 /** Le choix de la carte, tel que `PUT /tenants/:tenantId/repondeur` l'attend (le délai en heures, comme à l'écran). */
 export type ChoixQuiRepond =
   | { mode: 'mba' } | { mode: 'equipe' }
-  | { mode: 'agent'; agentId: string }
+  // `plage` (0401) : absente, le serveur garde celle en vigueur. L'écran ne l'envoie qu'à une API qui la rend.
+  | { mode: 'agent'; agentId: string; plage?: PlageAgent }
   | { mode: 'scenario'; workflowId: string; delaiHeures: number }
   | { mode: 'application'; adresseId: string };
 

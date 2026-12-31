@@ -10,13 +10,13 @@
  */
 
 import {
-  MODES_REPONDEUR, estModeRepondeur, modeEffectif, type ModeRepondeur,
+  MODES_REPONDEUR, PLAGES_AGENT, estModeRepondeur, estPlageAgent, modeEffectif, type ModeRepondeur, type PlageAgent,
   DELAI_SCENARIO_HEURES_MIN as DELAI_HEURES_MIN, DELAI_SCENARIO_HEURES_MAX as DELAI_HEURES_MAX,
   DELAI_SCENARIO_HEURES_DEFAUT as DELAI_HEURES_DEFAUT,
 } from './partage/repondeur-modes';
 
 /** Partagés avec le serveur (`./partage/repondeur-modes`) ; les bornes du délai, en heures, sous leur nom d'écran. */
-export { MODES_REPONDEUR, type ModeRepondeur, DELAI_HEURES_MIN, DELAI_HEURES_MAX };
+export { MODES_REPONDEUR, PLAGES_AGENT, type ModeRepondeur, type PlageAgent, DELAI_HEURES_MIN, DELAI_HEURES_MAX };
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const texteOuNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
@@ -32,6 +32,11 @@ export interface EtatRepondeur {
   /** L'adresse de webhooks sortants désignée du mode « Mon application ». */
   adresseId: string | null;
   delaiS: number;
+  /**
+   * La plage de l'agent IA répondeur (0401) : à toute heure, ou seulement espace fermé. `null` : une API d'avant elle ne la
+   * rend pas, et l'ignorerait à l'écriture ; l'écran n'en propose alors pas le choix.
+   */
+  agentPlage: PlageAgent | null;
   mbaAllume: boolean;
   mbaConfigurable: boolean;
   modeleDisponible: boolean;
@@ -57,6 +62,7 @@ export function lireEtatRepondeur(brut: unknown): EtatRepondeur | null {
     workflowId: texteOuNull(brut.workflowId),
     adresseId: texteOuNull(brut.adresseId),
     delaiS: typeof brut.delaiS === 'number' && Number.isFinite(brut.delaiS) && brut.delaiS > 0 ? brut.delaiS : DELAI_HEURES_DEFAUT * 3600,
+    agentPlage: estPlageAgent(brut.agentPlage) ? brut.agentPlage : null,
     mbaAllume: brut.mbaAllume === true,
     mbaConfigurable: brut.mbaConfigurable === true,
     modeleDisponible: brut.modeleDisponible === true,
@@ -113,6 +119,11 @@ export function nomDuMode(mode: ModeRepondeur, t: T): string {
     case 'equipe': return t('L’équipe', 'The team');
     case 'application': return t('Votre application', 'Your application');
   }
+}
+
+/** Le nom d'une plage de l'agent répondeur, tel que la carte de l'Accueil et la ligne Shopify le disent. */
+export function nomDeLaPlage(plage: PlageAgent, t: T): string {
+  return plage === 'ferme' ? t('seulement quand vous êtes fermés', 'only when you are closed') : t('à toute heure', 'at any time');
 }
 
 /**

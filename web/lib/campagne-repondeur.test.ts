@@ -9,7 +9,7 @@ const t = (fr: string): string => fr;
 const AG = '11111111-2222-4333-8444-555555555555';
 
 const etat = (o: Partial<EtatRepondeur> = {}): EtatRepondeur => ({
-  mode: 'equipe', modeEffectif: 'equipe', agentId: null, workflowId: null, adresseId: null, delaiS: 3600,
+  mode: 'equipe', modeEffectif: 'equipe', agentId: null, workflowId: null, adresseId: null, delaiS: 3600, agentPlage: 'toujours',
   mbaAllume: true, mbaConfigurable: true, modeleDisponible: true,
   agentsActifs: [{ id: AG, label: 'Léa' }], scenariosPublies: [], adressesActives: [],
   ...o,

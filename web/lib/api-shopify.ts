@@ -191,10 +191,11 @@ export function reglerPauseShopify(tenantId: string, pause: boolean): Promise<{ 
 
 /**
  * L'interrupteur d'une automation : le premier allumage crée son scénario (un premier bloc verrouillé, sans template),
- * éteindre arrête ses parcours. Le délai du panier se règle avec sa ligne.
+ * éteindre arrête ses parcours. Le délai du panier se règle avec sa ligne. `preparer` (avec `actif` à faux et un agent) :
+ * la relance avec agent IA naît ÉTEINTE avec son scénario complet, sans rien allumer (fenêtre « Votre agent IA »).
  */
 export function reglerLigneShopify(
-  tenantId: string, evenement: AutomationShopify, corps: { actif: boolean; delaiMinutes?: number; agentId?: string },
+  tenantId: string, evenement: AutomationShopify, corps: { actif: boolean; delaiMinutes?: number; agentId?: string; preparer?: true },
 ): Promise<{ ligne: unknown }> {
   return request(`${base(tenantId)}/lignes/${encodeURIComponent(evenement)}`, { method: 'PUT', body: JSON.stringify(corps) });
 }

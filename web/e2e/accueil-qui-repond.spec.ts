@@ -40,6 +40,38 @@ test.describe('Accueil : qui répond au client', () => {
     await expect(enregistrer).toBeDisabled();
   });
 
+  test('🔴 la plage de l’agent IA (2026-12-31) : « seulement quand vous êtes fermés » part avec l’agent et se relit ; changer la seule plage s’enregistre', async ({ page }) => {
+    const reglages: unknown[] = [];
+    await mockAccueil(page, { quiRepond: { ...ETAT, agentPlage: 'toujours' }, reglagesRepondeur: reglages });
+    const carte = page.getByTestId('qui-repond');
+    const enregistrer = page.getByTestId('qui-repond-enregistrer');
+    // Le choix n'existe que sous « Un agent IA » : les autres positions ne regardent pas l'heure.
+    await expect(page.getByTestId('qui-repond-plage')).toHaveCount(0);
+    await carte.getByRole('radio', { name: 'Un agent IA' }).check();
+    await expect(page.getByTestId('qui-repond-plage-toujours')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('qui-repond-plage-ferme').click();
+    await expect(page.getByTestId('qui-repond-plage')).toContainText('Pendant vos heures d’ouverture, les messages vont à votre équipe');
+    await enregistrer.click();
+    await expect.poll(() => reglages).toEqual([{ mode: 'agent', agentId: 'ag-lea', plage: 'ferme' }]);
+    // Relu : « fermé » reste choisi et le bouton se rendort ; revenir à « à toute heure » est une modification à elle seule.
+    await expect(page.getByTestId('qui-repond-plage-ferme')).toHaveAttribute('aria-checked', 'true');
+    await expect(enregistrer).toBeDisabled();
+    await page.getByTestId('qui-repond-plage-toujours').click();
+    await expect(enregistrer).toBeEnabled();
+    await enregistrer.click();
+    await expect.poll(() => reglages).toEqual([{ mode: 'agent', agentId: 'ag-lea', plage: 'ferme' }, { mode: 'agent', agentId: 'ag-lea', plage: 'toujours' }]);
+  });
+
+  test('une API d’avant la plage (elle ne la rend pas) : aucun choix d’heures, et rien de plus n’est envoyé', async ({ page }) => {
+    const reglages: unknown[] = [];
+    await mockAccueil(page, { quiRepond: ETAT, reglagesRepondeur: reglages });
+    await page.getByTestId('qui-repond').getByRole('radio', { name: 'Un agent IA' }).check();
+    await expect(page.getByTestId('qui-repond-agent')).toBeVisible();
+    await expect(page.getByTestId('qui-repond-plage')).toHaveCount(0);
+    await page.getByTestId('qui-repond-enregistrer').click();
+    await expect.poll(() => reglages).toEqual([{ mode: 'agent', agentId: 'ag-lea' }]);
+  });
+
   test('🔴 un scénario publié et son délai EN HEURES ; un délai hors bornes bloque l’enregistrement', async ({ page }) => {
     const reglages: unknown[] = [];
     await mockAccueil(page, { quiRepond: ETAT, reglagesRepondeur: reglages });

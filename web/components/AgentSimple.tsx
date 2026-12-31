@@ -39,11 +39,18 @@ function lireFichier(fichier: File): Promise<string> {
   });
 }
 
-export function AgentSimple({ tenantId, onOuvrir, onQuitter }: {
+export function AgentSimple({ tenantId, onOuvrir, onQuitter, onActif, fin }: {
   tenantId: string;
   /** La fin du parcours, ou un brouillon que l'on reprend dans tous ses onglets. */
   onOuvrir: (agent: AgentComplet) => void;
   onQuitter: () => void;
+  /**
+   * Le dialogue joué HORS d'Agent IA (l'accordéon d'une automation Shopify, 2026-12-31) : `onActif` est appelé une fois,
+   * dès que l'agent est activé, pour que l'écran hôte enchaîne (préparer le scénario, proposer l'agent) ; `fin` remplace
+   * la phrase de fin générale, qui renvoie à « un scénario ou le répondeur », par ce qui se passe sur CET écran.
+   */
+  onActif?: (agent: AgentComplet) => void;
+  fin?: string;
 }) {
   const t = useT();
   const [etape, setEtape] = useState<Etape>('nom');
@@ -189,6 +196,7 @@ export function AgentSimple({ tenantId, onOuvrir, onQuitter }: {
       });
       setFini(agent);
       setEtape('fin');
+      onActif?.(agent);
     } catch (e) {
       setErreur(messageDe(e, t('Activation impossible.', 'Unable to activate.')));
     } finally {
@@ -385,14 +393,18 @@ export function AgentSimple({ tenantId, onOuvrir, onQuitter }: {
           <Reponse>{transfert === 'oui' ? t('Oui, certaines', 'Yes, some') : t('Non', 'No')}</Reponse>
           <div data-testid="simple-fin" className="flex flex-col gap-3 self-start">
             <Question>
-              {t(
-                'Votre agent est prêt et actif. Il répondra à vos clients dès que vous l’aurez placé dans un scénario ou désigné comme répondeur.',
-                'Your agent is ready and active. It will answer your customers as soon as you place it in a scenario or set it as the responder.',
+              {fin ?? (
+                <>
+                  {t(
+                    'Votre agent est prêt et actif. Il répondra à vos clients dès que vous l’aurez placé dans un scénario ou désigné comme répondeur.',
+                    'Your agent is ready and active. It will answer your customers as soon as you place it in a scenario or set it as the responder.',
+                  )}
+                  {' '}
+                  <a href={t(AIDE_AGENT_IA.fr, AIDE_AGENT_IA.en)} target="_blank" rel="noopener" className="font-medium text-brand-600 underline">
+                    {t('Comment faire', 'How to do it')}
+                  </a>
+                </>
               )}
-              {' '}
-              <a href={t(AIDE_AGENT_IA.fr, AIDE_AGENT_IA.en)} target="_blank" rel="noopener" className="font-medium text-brand-600 underline">
-                {t('Comment faire', 'How to do it')}
-              </a>
             </Question>
             <Bouton data-testid="simple-ouvrir" className="self-start" onClick={() => onOuvrir(fini)}>{t('Voir mon agent', 'See my agent')}</Bouton>
           </div>

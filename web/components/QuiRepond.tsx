@@ -7,8 +7,9 @@ import { cardCls, inputCls } from '@/lib/ui';
 import { lireQuiRepond, reglerQuiRepond, type ChoixQuiRepond } from '@/lib/api-agent';
 import {
   DELAI_HEURES_MAX, DELAI_HEURES_MIN, MODES_REPONDEUR, cibleDisparue, confirmationQuitterMba, delaiHeuresDe, nomDuMode,
-  positionGrisee, type EtatRepondeur, type ModeRepondeur,
+  positionGrisee, type EtatRepondeur, type ModeRepondeur, type PlageAgent,
 } from '@/lib/repondeur';
+import { ChoixPlageAgent } from '@/components/ChoixPlageAgent';
 import { useConfirmation } from '@/components/Confirmation';
 import { Bouton } from '@/components/Bouton';
 
@@ -40,6 +41,8 @@ export function QuiRepond({ tenantId, version = 0, onChange }: {
   const [workflowId, setWorkflowId] = useState('');
   const [adresseId, setAdresseId] = useState('');
   const [delai, setDelai] = useState(24);
+  /** La plage de l'agent répondeur (0401) : à toute heure, ou seulement espace fermé. */
+  const [plage, setPlage] = useState<PlageAgent>('toujours');
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -52,6 +55,7 @@ export function QuiRepond({ tenantId, version = 0, onChange }: {
     setWorkflowId(e.scenariosPublies.some((s) => s.id === e.workflowId) ? (e.workflowId ?? '') : (e.scenariosPublies[0]?.id ?? ''));
     setAdresseId(e.adressesActives.some((a) => a.id === e.adresseId) ? (e.adresseId ?? '') : (e.adressesActives[0]?.id ?? ''));
     setDelai(delaiHeuresDe(e.delaiS));
+    setPlage(e.agentPlage ?? 'toujours');
   }, []);
 
   useEffect(() => {
@@ -65,7 +69,7 @@ export function QuiRepond({ tenantId, version = 0, onChange }: {
 
   const delaiValide = Number.isInteger(delai) && delai >= DELAI_HEURES_MIN && delai <= DELAI_HEURES_MAX;
   const modifie = choix !== etat.modeEffectif
-    || (choix === 'agent' && agentId !== etat.agentId)
+    || (choix === 'agent' && (agentId !== etat.agentId || (etat.agentPlage !== null && plage !== etat.agentPlage)))
     || (choix === 'scenario' && (workflowId !== etat.workflowId || delai !== delaiHeuresDe(etat.delaiS)))
     || (choix === 'application' && adresseId !== etat.adresseId);
   const complet = (choix !== 'agent' || agentId !== '') && (choix !== 'scenario' || (workflowId !== '' && delaiValide))
@@ -76,7 +80,8 @@ export function QuiRepond({ tenantId, version = 0, onChange }: {
     if (etat === null || enCours || !modifie || !complet) return;
     // Quitter « MBA » : ses contacts sont retirés de sa liste, il cesse de leur répondre. Lu sur l'état en vigueur.
     if (etat.mode === 'mba' && choix !== 'mba' && !(await confirmer(confirmationQuitterMba(t)))) return;
-    const demande: ChoixQuiRepond = choix === 'agent' ? { mode: 'agent', agentId }
+    // La plage ne part qu'à une API qui la rend : une plus ancienne l'ignorerait, et l'écran mentirait.
+    const demande: ChoixQuiRepond = choix === 'agent' ? { mode: 'agent', agentId, ...(etat.agentPlage !== null ? { plage } : {}) }
       : choix === 'scenario' ? { mode: 'scenario', workflowId, delaiHeures: delai }
         : choix === 'application' ? { mode: 'application', adresseId }
           : { mode: choix };
@@ -154,6 +159,12 @@ export function QuiRepond({ tenantId, version = 0, onChange }: {
                 >
                   {etat.agentsActifs.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
                 </select>
+              )}
+              {/* Le même choix que la ligne « Agent IA sur les messages entrants » des automations Shopify : un seul réglage. */}
+              {mode === 'agent' && choix === 'agent' && etat.agentPlage !== null && (
+                <div className="ml-6">
+                  <ChoixPlageAgent tenantId={tenantId} plage={plage} onChange={setPlage} disabled={enCours} prefixe="qui-repond" />
+                </div>
               )}
               {mode === 'application' && choix === 'application' && (
                 <select

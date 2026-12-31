@@ -120,6 +120,32 @@ export function ScenarioOuvert({ tenantId, workflow, departs, entete, plein = fa
   );
 }
 
+type ScenarioLu = { workflow: WorkflowSummary; departs: Depart[] | null } | 'lecture' | string;
+
+/** Le scénario lu par son identifiant : `lecture`, lui, ou le message de l'échec. */
+function useScenarioLu(tenantId: string, workflowId: string): ScenarioLu {
+  const t = useT();
+  const [lu, setLu] = useState<ScenarioLu>('lecture');
+  useEffect(() => {
+    let vivant = true;
+    setLu('lecture');
+    getWorkflow(tenantId, workflowId)
+      .then((r) => { if (vivant) setLu({ workflow: r.workflow, departs: r.departs ?? null }); })
+      .catch((err: unknown) => { if (vivant) setLu(err instanceof Error ? err.message : t('Ouverture impossible', 'Unable to open')); });
+    return () => { vivant = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, workflowId]);
+  return lu;
+}
+
+function CorpsDuScenario({ tenantId, lu }: { tenantId: string; lu: ScenarioLu }) {
+  if (lu === 'lecture') return <Squelette forme="lignes" />;
+  if (typeof lu === 'string') {
+    return <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700" data-testid="scenario-ouvert-erreur">{lu}</p>;
+  }
+  return <ScenarioOuvert tenantId={tenantId} workflow={lu.workflow} departs={lu.departs} entete={null} />;
+}
+
 /**
  * LE SCÉNARIO D'UNE AUTOMATION, DÉPLIÉ SOUS SA LIGNE (Shopify, HubSpot et WooCommerce ; sous la liste entière du
  * 2026-11-20 au 2026-12-31) : ouvert par son identifiant (la route le rend quel que soit son rayon), dans le cadre
@@ -132,16 +158,7 @@ export function ScenarioDeLAutomation({ tenantId, workflowId, onFermer }: {
   onFermer: () => void;
 }) {
   const t = useT();
-  const [lu, setLu] = useState<{ workflow: WorkflowSummary; departs: Depart[] | null } | 'lecture' | string>('lecture');
-  useEffect(() => {
-    let vivant = true;
-    setLu('lecture');
-    getWorkflow(tenantId, workflowId)
-      .then((r) => { if (vivant) setLu({ workflow: r.workflow, departs: r.departs ?? null }); })
-      .catch((err: unknown) => { if (vivant) setLu(err instanceof Error ? err.message : t('Ouverture impossible', 'Unable to open')); });
-    return () => { vivant = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, workflowId]);
+  const lu = useScenarioLu(tenantId, workflowId);
 
   // Le scénario lu, l'écran y descend et le titre prend le focus : sous une longue liste, ou sur un petit écran, le clic
   // semblerait sinon ne rien faire (la plainte d'origine : « les gens ne voient pas »).
@@ -159,10 +176,15 @@ export function ScenarioDeLAutomation({ tenantId, workflowId, onFermer }: {
       prefixe="scenario-ouvert" refTitre={titre} onFermer={onFermer}
       titre={typeof lu === 'object' ? nomDuScenario(lu.workflow, t) : t('Scénario', 'Scenario')}
     >
-      {lu === 'lecture' ? <Squelette forme="lignes" />
-        : typeof lu === 'string' ? (
-          <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700" data-testid="scenario-ouvert-erreur">{lu}</p>
-        ) : <ScenarioOuvert tenantId={tenantId} workflow={lu.workflow} departs={lu.departs} entete={null} />}
+      <CorpsDuScenario tenantId={tenantId} lu={lu} />
     </AccordeonDeLigne>
   );
+}
+
+/**
+ * Le même scénario, SANS cadre : sous le dialogue de création d'un agent IA, dans l'accordéon de la ligne qui s'en sert
+ * (fenêtre « Votre agent IA », 2026-12-31). Un cadre dans un cadre aurait deux jeux de « Fermer ».
+ */
+export function ScenarioSansCadre({ tenantId, workflowId }: { tenantId: string; workflowId: string }) {
+  return <CorpsDuScenario tenantId={tenantId} lu={useScenarioLu(tenantId, workflowId)} />;
 }
