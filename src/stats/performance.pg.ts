@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { BOUNDS_CTE, STATS_TZ, type DateRange } from './range';
 import { TYPES_FIN, TYPES_OUVERTURE, type DemandeBrute, type Qui } from './performance';
-import { REPONSE_DE_L_EQUIPE_SQL } from '../inbox/origine';
+import { ENTRANT_SQL, REPONSE_DE_L_EQUIPE_SQL } from '../inbox/origine';
 
 /**
  * La migration qui a ouvert la mesure : avant elle, le journal ne datait ni le passage d'un scénario ou d'un agent
@@ -9,13 +9,6 @@ import { REPONSE_DE_L_EQUIPE_SQL } from '../inbox/origine';
  * de l'écran, et la borne basse de toute demande. `tests/migration-0194.test.ts` vérifie que le fichier porte ce nom.
  */
 export const MIGRATION_DES_DEMANDES = '0194_evenements_demandes.sql';
-
-/**
- * Un message ENTRANT qui attend une réponse, alias `m` : tout ce que le client envoie, sauf une réaction (un 👍
- * n'appelle pas de réponse, et lancerait le chrono d'une équipe que personne n'a sollicitée). `is distinct from` :
- * un type nul reste un message.
- */
-export const ENTRANT_SQL = `(m.direction = 'in' and m.type is distinct from 'reaction')`;
 
 /**
  * Un message qui dit à qui est la balle, alias `m` : un entrant (`ENTRANT_SQL`), un modèle sortant, une réponse de

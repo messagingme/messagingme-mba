@@ -1,8 +1,8 @@
 import type { Pool } from 'pg';
 import { BOUNDS_CTE, STATS_TZ, type DateRange } from './range';
 import { TYPES_FIN, TYPES_OUVERTURE, type Qui } from './performance';
-import { ENTRANT_SQL, MESSAGE_SIGNIFICATIF_SQL, MIGRATION_DES_DEMANDES } from './performance.pg';
-import { REPONSE_DE_L_EQUIPE_SQL } from '../inbox/origine';
+import { MESSAGE_SIGNIFICATIF_SQL, MIGRATION_DES_DEMANDES } from './performance.pg';
+import { ENTRANT_SQL, REPONSE_DE_L_EQUIPE_SQL } from '../inbox/origine';
 import type { TypeEvenement } from '../inbox/evenements';
 import type { GenreDeFin, LectureEquipe } from './equipe';
 

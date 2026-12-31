@@ -150,6 +150,79 @@ describe.skipIf(!url)('le statut « En attente » d une conversation', () => {
     expect(await poser()).toBe('fait');
   });
 
+  /** Ce que la console envoie : le `curseur` du dernier message AFFICHÉ (ou son instant à la milliseconde). */
+  const dernierAffiche = async () => (await store.getMessages(convId)).at(-1)!;
+  const pause = () => new Promise((r) => setTimeout(r, 5));
+  /** Les deux jugements doivent dire la même chose : avant la prise du fil, puis dans l'écriture. */
+  const juger = async (vu: string): Promise<[string | null | undefined, string]> =>
+    [(await store.avantMiseEnAttente(tenantId, convId, vu))?.refus, await store.mettreEnAttente(tenantId, convId, true, PAR, vu)];
+
+  it('🔴 le dernier message affiché ne compte jamais comme « écrit après », à la microseconde comme à la milliseconde', async () => {
+    // Des microsecondes certaines : `to_char` du curseur les garde, `toISOString` les perd.
+    await pool.query(`update conversation_messages set created_at = date_trunc('milliseconds', created_at) + interval '789 microseconds' where conversation_id = $1`, [convId]);
+    const m = await dernierAffiche();
+    expect(m.curseur).toMatch(/789Z$/);
+    for (const vu of [m.curseur!, m.createdAt]) expect(await juger(vu), vu).toEqual([null, 'fait']);
+  });
+
+  it('🔴 un message REDÉLIVRÉ par Meta ne refuse pas : la conversation avance, aucun message de plus', async () => {
+    const vu = (await dernierAffiche()).curseur!;
+    await pause();
+    await store.recordInbound(tenantId, entrant('wamid.itest-attente-init', 'bonjour'));
+    const [c] = await store.listConversations(tenantId);
+    expect(c!.curseur! > vu).toBe(true);
+    expect(await store.getMessages(convId)).toHaveLength(1);
+    expect(await juger(vu)).toEqual([null, 'fait']);
+  });
+
+  it('🔴 une RÉACTION arrivée après la lecture ne refuse pas : elle n’attend pas de réponse', async () => {
+    const vu = (await dernierAffiche()).curseur!;
+    await pause();
+    await store.recordInbound(tenantId, entrant('wamid.itest-attente-pouce', '👍', 'reaction'));
+    expect(await juger(vu)).toEqual([null, 'fait']);
+  });
+
+  it('🔴 réponses CROISÉES : le client a écrit sans être lu, puis nous avons écrit ; refusé quand même', async () => {
+    const vu = (await dernierAffiche()).curseur!;
+    await pause();
+    await store.recordInbound(tenantId, entrant('wamid.itest-attente-croise', 'finalement, plutôt mardi'));
+    await pause();
+    await store.recordOutbound(convId, 'c’est noté pour lundi', 'wamid.itest-attente-croise-out', 'humain');
+    expect(await juger(vu)).toEqual(['client_a_ecrit', 'client_a_ecrit']);
+    expect((await colonnes()).attente).toBe(false);
+    expect(await juger((await dernierAffiche()).curseur!)).toEqual([null, 'fait']);
+  });
+
+  it('🔴 deux messages d’affilée, un seul affiché : le second refuse', async () => {
+    const vu = (await dernierAffiche()).curseur!;
+    await pause();
+    await store.recordInbound(tenantId, entrant('wamid.itest-attente-rafale', 'et aussi'));
+    expect(await juger(vu)).toEqual(['client_a_ecrit', 'client_a_ecrit']);
+  });
+
+  /**
+   * 🔴 L'INSTANT DE LA LISTE PRÉCÈDE LE MESSAGE QU'IL ANNONCE : `recordInbound` avance `last_message_at`, puis écrit le
+   * message, en deux requêtes. La sélection en lot et Claude (`seen_until`) envoient cet instant.
+   */
+  it('🔴 l’instant de la LISTE : le message qu’elle annonce est lu, même après notre réponse ; le suivant refuse', async () => {
+    const ecart = (ms: number) => pool.query(
+      `update conversation_messages m set created_at = c.last_message_at + $2 * interval '1 millisecond' from conversations c where c.id = $1 and m.conversation_id = c.id`, [convId, ms]);
+    await ecart(40);
+    const c = (await store.listConversations(tenantId))[0]!;
+    for (const vu of [c.curseur!, c.lastMessageAt]) expect((await store.avantMiseEnAttente(tenantId, convId, vu))?.refus, vu).toBeNull();
+    await new Promise((r) => setTimeout(r, 60));
+    await store.recordOutbound(convId, 'je regarde', 'wamid.itest-attente-liste-out', 'humain');
+    for (const vu of [c.curseur!, c.lastMessageAt]) expect(await juger(vu), vu).toEqual([null, 'fait']);
+    // Un second message, dans la même seconde que l'instant de la liste : il n'est pas celui qu'elle annonçait.
+    await store.recordInbound(tenantId, entrant('wamid.itest-attente-liste-2', 'alors ?'));
+    for (const vu of [c.curseur!, c.lastMessageAt]) expect(await juger(vu), vu).toEqual(['client_a_ecrit', 'client_a_ecrit']);
+  });
+
+  it('un message bien plus récent que l’instant donné n’est pas celui qu’il annonce : refusé', async () => {
+    const vu = new Date(Date.now() - 60_000).toISOString();
+    expect(await juger(vu)).toEqual(['client_a_ecrit', 'client_a_ecrit']);
+  });
+
   it('🔴 un e-mail arrivé depuis refuse aussi : il ne change pas le sens du dernier message WhatsApp', async () => {
     await store.recordOutbound(convId, 'je vous écris par e-mail', 'wamid.itest-attente-mail', 'humain');
     const vu = (await store.listConversations(tenantId))[0]!.curseur!;

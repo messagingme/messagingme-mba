@@ -31,6 +31,13 @@ export function vautReponseDeLEquipe(origine: OrigineMessage, senderUserId: stri
 export const REPONSE_DE_L_EQUIPE_SQL = `(m.type is distinct from 'reaction' and (m.origin = 'humain' or (m.origin = 'mcp' and m.sender_user_id is not null)))`;
 
 /**
+ * Un message ENTRANT qui attend une réponse, alias `m` : tout ce que le client envoie, sauf une réaction (un 👍
+ * n'appelle pas de réponse, et lancerait le chrono d'une équipe que personne n'a sollicitée). `is distinct from` :
+ * un type nul reste un message. Partagé par les demandes de Performance et par la mise « En attente » (`refusEnAttenteSql`).
+ */
+export const ENTRANT_SQL = `(m.direction = 'in' and m.type is distinct from 'reaction')`;
+
+/**
  * Le moment où la colonne a commencé à être remplie. Il borne la dérivation ci-dessous : un chemin d'écriture
  * qui oublierait de poser son origine ressort en « indeterminee » au lieu d'être compté comme du scripté.
  */

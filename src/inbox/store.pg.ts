@@ -5,7 +5,7 @@ import { messageDe } from '../lib/erreur';
 import type { InboxStore, InboundMessage } from '../webhooks/inbound';
 import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import { parcoursTientLeFilSql, DELAI_PARCOURS_TIENT_LE_FIL_MS, MARGE_DEMARRAGE_PARCOURS } from './parcours-tient-le-fil';
-import { vautReponseDeLEquipe, type OrigineMessage } from './origine';
+import { ENTRANT_SQL, vautReponseDeLEquipe, type OrigineMessage } from './origine';
 import {
   porteeAdmin, visibiliteSql, ecritureSql, lignesVisibles, REGLES_PAR_DEFAUT, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
   type ActeurConversation, type CibleConversation, type PorteeActeur, type VisibiliteAgents, type VisibiliteManagers,
@@ -343,14 +343,28 @@ export type RefusEnAttente = 'client_a_ecrit' | 'archivee';
  * `archivee` : archiver lève le statut, les deux ne vont donc jamais ensemble ; posé là, il serait hors de tout dossier.
  *
  * `client_a_ecrit` : `vu` (un paramètre, nul = aucune précondition) dit jusqu'où l'appelant a lu. L'écran a quelques
- * secondes de retard, et poser par-dessus un message que personne n'a vu le cacherait jusqu'au suivant. Comparé à
- * `last_message_at` quand le contact a parlé en dernier, et à l'e-mail sans réponse, qui ne change pas ce sens. À la
- * MILLISECONDE : un instant passé par un `Date` a perdu ses microsecondes, et le message lu paraîtrait plus récent.
+ * secondes de retard, et poser par-dessus un message que personne n'a vu le cacherait jusqu'au suivant.
+ *
+ * 🔴 LU SUR LES MESSAGES, PAS SUR `last_message_at` : une redélivraison de Meta et une réaction l'avancent sans rien à
+ * lire, et notre réponse, partie sans avoir vu le message du contact, en efface le sens. L'e-mail sans réponse se lit à
+ * part, sur sa colonne. À la MILLISECONDE : un instant passé par un `Date` a perdu ses microsecondes, et le message lu
+ * paraîtrait plus récent. `created_at > vu` est redondant : il sert l'index partiel des entrants (0092).
+ *
+ * 🔴 `vu` PEUT ÊTRE L'INSTANT DE LA LISTE (la sélection en lot, `seen_until` de Claude), qui PRÉCÈDE de peu le message qu'il
+ * annonce : `recordInbound` avance `last_message_at`, puis écrit le message. Ce message-là a été lu. On le reconnaît à
+ * ce qu'il suit `vu` de moins d'une seconde sans qu'aucun autre ne soit entre les deux, `vu` compris : l'instant d'un
+ * message affiché porte toujours ce message, donc la règle y reste stricte.
  */
 const refusEnAttenteSql = (c: string, vu: string): string => `case
   when ${c}.archived_at is not null then 'archivee'
-  when coalesce((${c}.last_direction = 'in' and date_trunc('milliseconds', ${c}.last_message_at) > ${vu}::timestamptz)
-             or date_trunc('milliseconds', ${c}.email_a_traiter_le) > ${vu}::timestamptz, false) then 'client_a_ecrit' end`;
+  when date_trunc('milliseconds', ${c}.email_a_traiter_le) > ${vu}::timestamptz
+    or exists (select 1 from conversation_messages m
+                where m.conversation_id = ${c}.id and ${ENTRANT_SQL}
+                  and m.created_at > ${vu}::timestamptz and date_trunc('milliseconds', m.created_at) > ${vu}::timestamptz
+                  and (m.created_at > ${vu}::timestamptz + interval '1 second'
+                       or exists (select 1 from conversation_messages p
+                                   where p.conversation_id = m.conversation_id and p.created_at < m.created_at
+                                     and p.created_at >= date_trunc('milliseconds', ${vu}::timestamptz)))) then 'client_a_ecrit' end`;
 
 /**
  * Les statuts d'une conversation, définis une fois : la liste de l'Inbox les affiche, et le bloc Condition d'un scénario
