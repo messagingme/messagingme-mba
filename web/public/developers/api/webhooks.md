@@ -109,6 +109,9 @@ Chaque adresse choisit ses types. Les accusés de livraison sont décochés par 
 
 Le contact porte son id, son numéro (phone), son nom, son identifiant externe et ses désabonnements.
 
+- phone vaut null quand la personne vous écrit sous un nom d’utilisateur WhatsApp, sans montrer son numéro. Pour reconnaître un client, servez-vous de contact.id.
+- Quand l’espace a atteint la limite de contacts de sa formule, le message d’une personne encore inconnue n’est pas enregistré et ne déclenche aucun événement. Les contacts déjà connus continuent. En Business et en Entreprise, vous pouvez choisir que le contact le plus ancien laisse sa place. Vos administrateurs sont prévenus par e-mail avant la limite.
+
 <a id="publicite"></a>
 
 ## La publicité d’un message

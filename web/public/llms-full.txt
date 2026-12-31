@@ -902,7 +902,7 @@ Efface une fiche pour de vrai (RGPD), dans la limite du jour de l’offre.
 
 Droit : `contacts:admin`
 
-Avec le droit contacts:admin. Irréversible : la fiche, ses conversations, ses messages et son analyse sont effacés ; ce qui porte les compteurs est anonymisé. Dans la limite du jour de l’offre (10 en formule Free, sans limite en formules Pro et Entreprise). Une fiche désabonnée (STOP) laisse une empreinte de son numéro, illisible sans notre clé, gardée trois ans après le STOP : recréée, elle naît désabonnée.
+Avec le droit contacts:admin. Irréversible : la fiche, ses conversations, ses messages et son analyse sont effacés ; ce qui porte les compteurs est anonymisé. Dans la limite du jour de l’offre (5 en formule Free, 10 en formule Solo, sans limite à partir de la formule Pro). Une fiche désabonnée (STOP) laisse une empreinte de son numéro, illisible sans notre clé, gardée trois ans après le STOP : recréée, elle naît désabonnée.
 
 ### Réponse 200
 
@@ -4621,6 +4621,9 @@ Chaque adresse choisit ses types. Les accusés de livraison sont décochés par 
 | `test` | Le bouton « Envoyer un essai », ou l’outil MCP send_test_event. | message |
 
 Le contact porte son id, son numéro (phone), son nom, son identifiant externe et ses désabonnements.
+
+- phone vaut null quand la personne vous écrit sous un nom d’utilisateur WhatsApp, sans montrer son numéro. Pour reconnaître un client, servez-vous de contact.id.
+- Quand l’espace a atteint la limite de contacts de sa formule, le message d’une personne encore inconnue n’est pas enregistré et ne déclenche aucun événement. Les contacts déjà connus continuent. En Business et en Entreprise, vous pouvez choisir que le contact le plus ancien laisse sa place. Vos administrateurs sont prévenus par e-mail avant la limite.
 
 <a id="publicite"></a>
 

@@ -127,6 +127,10 @@ function Contenu() {
           }))}
         />
         <p>{t('Le contact porte son id, son numéro (phone), son nom, son identifiant externe et ses désabonnements.', 'The contact carries its id, number (phone), name, external id and opt-outs.')}</p>
+        <Liste>
+          <li>{t('phone vaut null quand la personne vous écrit sous un nom d’utilisateur WhatsApp, sans montrer son numéro. Pour reconnaître un client, servez-vous de contact.id.', 'phone is null when the person writes to you under a WhatsApp username, without showing their number. To recognise a customer, use contact.id.')}</li>
+          <li>{t('Quand l’espace a atteint la limite de contacts de sa formule, le message d’une personne encore inconnue n’est pas enregistré et ne déclenche aucun événement. Les contacts déjà connus continuent. En Business et en Entreprise, vous pouvez choisir que le contact le plus ancien laisse sa place. Vos administrateurs sont prévenus par e-mail avant la limite.', 'When the workspace has reached the contact limit of its plan, a message from a person not yet known is not recorded and triggers no event. Contacts already known carry on. On Business and Enterprise, you can choose that the oldest contact makes room. Your administrators are warned by e-mail before the limit.')}</li>
+        </Liste>
       </Section>
 
       <Section id="publicite" titre={t('La publicité d’un message', 'The ad behind a message')}>

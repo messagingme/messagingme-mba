@@ -63,7 +63,8 @@ les amène dans Messaging Me, en quelques heures et avec leur vraie date : celle
 et Solo, des 60 derniers en formule Pro, des 90 derniers en formule Business. Les plus récentes arrivent d'abord, et chaque client
 repris devient un contact de votre formule. Vous les lisez dans l'Inbox ; en formule Free, votre IA (Claude, ChatGPT,
 Codex…) les lit pour vous. Rien ne part à vos clients. Meta ne permet cette reprise qu'à la connexion. Avec « Non merci »,
-tout reste dans l'application.
+nous ne gardons ni ces conversations, ni votre carnet d'adresses, même un contact ajouté ensuite sur le téléphone. Les
+nouvelles conversations, elles, arrivent dans Messaging Me, sauf celles des groupes.
 
 Vous faites tout depuis votre téléphone ? Meta s'ouvre dans le même onglet et affiche un code à copier,
 pas un code QR. Touchez « Copier », ouvrez dans WhatsApp Business le message de « Facebook Business », touchez

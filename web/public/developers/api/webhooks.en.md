@@ -109,6 +109,9 @@ Each address picks its types. Delivery receipts are unchecked by default: a camp
 
 The contact carries its id, number (phone), name, external id and opt-outs.
 
+- phone is null when the person writes to you under a WhatsApp username, without showing their number. To recognise a customer, use contact.id.
+- When the workspace has reached the contact limit of its plan, a message from a person not yet known is not recorded and triggers no event. Contacts already known carry on. On Business and Enterprise, you can choose that the oldest contact makes room. Your administrators are warned by e-mail before the limit.
+
 <a id="publicite"></a>
 
 ## The ad behind a message
