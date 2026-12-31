@@ -38,6 +38,7 @@ export const ECRANS_CONSOLE: Readonly<Record<string, string>> = {
   "perf-synthese": "/performance",
   "publicites": "/publicites",
   "quanti-couts": "/dashboard/couts",
+  "quanti-equipe": "/dashboard/equipe",
   "quanti-funnel": "/dashboard/funnel",
   "quanti-messages": "/dashboard",
   "quanti-performance": "/dashboard/performance",
