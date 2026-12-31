@@ -49,6 +49,36 @@ autres langues (« dur », stop en turc ; « baja », acier en indonésien) et s
 « Darme de baja », « abbestellen »). La relecture en a sorti sept que j'avais mis : ils remontent à confirmer. « Cancelar », admis seul
 depuis le pilote brésilien, les a rejoints le même jour (décision de Julien) : c'est la réponse ordinaire à un rappel de rendez-vous.
 
+## 2026-12-31 : l'agent IA se crée depuis la page Shopify, et répond « seulement quand vous êtes fermés »
+
+Cadrage `docs/superpowers/specs/2026-12-31-shopify-agent-ia-sur-place-design.md`, plan du même nom dans `docs/superpowers/plans/`. Trois
+lots, puis une correction décidée par Julien le soir même.
+
+- **Le dossier lu au départ avait 622 commits de retard.** La première maquette décrivait l'ancienne création d'agent ; le mode « Simple »
+  (quatre questions) existait depuis dix jours. Tout a été relu sur `origin/main` et construit dans une copie à part.
+- **Lot 1, l'accordéon** (`e362b536b`) : « Ouvrir le scénario » déplie le scénario juste sous sa ligne (Shopify, HubSpot, WooCommerce), dans
+  un cadre dont le bandeau « Fermer » reste collé en haut.
+- **Lots 2 et 3, le serveur** (`6ed9b7ee4`) : la plage de l'agent répondeur (`toujours` ou `ferme`, migration 0401) et la préparation de la
+  relance avec agent (`preparer`). **La console** (`e2198382e`), poussée après le déploiement de l'API : le dialogue « Simple » dans
+  l'accordéon de la ligne, la cinquième ligne « Agent IA sur les messages entrants », le même choix d'heures sur l'Accueil.
+- **La relecture du lot a trouvé un rouge.** En plage `ferme`, espace ouvert, un message rendu par un parcours d'événement était « confié » à
+  un agent qui ne partait pas, et le passage à l'équipe était refusé parce que le parcours tenait le fil : le message n'allait à personne. La
+  voie de l'espace se calcule depuis à un seul endroit (`voieDeLEspace`), lu par la remise et par le clic hors parcours. Sans ce calcul, le
+  test attend `ne_coexiste_pas` et reçoit `confie`.
+- **La migration 0401** est partie avec le serveur, en `migration=avant` (run 53005468304, épinglé sur `6ed9b7ee4`, approuvé par Julien),
+  appliquée à 19 h 24. Relue aussitôt en lecture seule : `repondeur_agent_plage` en `text not null`, défaut `'toujours'` ; la contrainte
+  `tenant_settings_repondeur_agent_plage_chk` validée, sur `toujours` et `ferme` ; les 30 lignes de réglages à `toujours` ; santé 200 ; aucune
+  erreur `42703` dans les journaux de l'API. La lecture tolérait l'absence de la colonne (`select *`), l'écriture non : d'où l'ordre.
+- **La correction du soir : ce que l'équipe a dans « À traiter » n'en sort plus tout seul.** Le passage à l'équipe pendant l'ouverture ne pose
+  pas la marque d'escalade, pour que l'agent reprenne le client qui réécrit une fois fermé. Conséquence relevée en relecture : sans marque, le
+  balayage rendait le fil aux robots après le délai de reprise, et un message resté sans réponse quittait « À traiter ». Julien a choisi de
+  corriger. Poser la marque aurait demandé de distinguer, à l'arrivée d'un message, une marque « des heures » d'une marque « le client attend
+  un humain » : la cause n'est écrite qu'au journal des événements, en texte libre. La règle est allée dans la requête du lot du balayage
+  (`listHeldControl`) : dans un espace en plage `ferme`, un fil de l'équipe qui attend une réponse (le prédicat du dossier,
+  `ATTEND_UN_MESSAGE_SQL`) est laissé de côté. La remise ne change pas. Sept cas d'intégration, joués au banc avant le push ; chacune des cinq
+  conditions de la règle, retirée seule, en fait échouer au moins un.
+- **Reste** : l'essai réel sur l'espace d'essai et la boutique de test ; le paramètre de plage de `set_default_responder` (`todo.md`).
+
 ## 2026-12-31 : un modèle utilitaire se compte toujours, même dans la fenêtre de 24 h
 
 La garde du crédit WhatsApp et du budget mensuel laissait partir à 0 € un modèle utilitaire envoyé à un client qui venait

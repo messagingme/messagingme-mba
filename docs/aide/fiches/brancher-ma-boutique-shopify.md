@@ -2,7 +2,7 @@
 description: Brancher une boutique Shopify à WhatsApp depuis la console : confirmation de commande, avis d'expédition, relance des paniers abandonnés, et leur suite.
 ecran: integrations
 source_section: Boutique Shopify : les messages de commande sur WhatsApp (Claude Code ou console, 2026-10-21)
-source_empreinte: b6cf66
+source_empreinte: 18bd86
 publique: oui
 rubrique: parler-aux-clients, demarrer-console
 rang: 6, 8
@@ -71,7 +71,8 @@ aussi en choisir un autre, ou « Écrire un nouveau template » et relier ses va
 
 Le nouveau texte part dès que Meta l'approuve ; jusque-là, l'ancien continue. Un template écrit depuis une automation
 lui appartient : ne le réutilisez pas ailleurs, il est supprimé chez Meta peu après son remplacement. Le premier bloc,
-lui, ne se supprime pas. Le scénario s'ouvre sous la liste de vos automations ; « Fermer » le replie.
+lui, ne se supprime pas. Le scénario s'ouvre juste sous sa ligne, dans un cadre ; « Fermer », qui reste visible en haut
+du cadre, le replie.
 
 **6. Construire la suite, si vous le voulez.** Après le premier message, ajoutez des blocs comme dans tout scénario : un
 bloc Attente puis un rappel, un bouton du template qui mène à une réponse, un message qui cite une donnée de la
@@ -116,9 +117,13 @@ et ceux en attente ; et, selon la date de la relance, les paniers récupérés (
 L'automation **Panier abandonné avec agent IA** envoie la même relance, avec un bouton de plus : « Vous avez une
 question ? ». Le client qui le tape est pris en charge tout de suite par l'agent IA que vous avez choisi.
 
-Il vous faut un agent IA actif : sans lui, l'interrupteur reste grisé. En l'allumant, la console vous demande lequel ;
-vous pouvez en changer ensuite sur la même ligne. Son message et son scénario se créent tout seuls, et Meta valide le
-message avant le premier envoi.
+Il vous faut un agent IA actif : sans lui, l'interrupteur reste grisé. Si vous n'en avez pas, « Créer un agent IA », sur
+la ligne, ouvre le dialogue sur place : quatre questions, et votre agent est actif (« Toutes les options » mène à la
+page Agent IA). Le scénario de la relance s'affiche alors juste en dessous, prêt et éteint : relisez-le, puis allumez.
+Une relance qui a déjà son agent le garde : le nouvel agent vous est seulement proposé.
+
+En l'allumant, la console vous demande quel agent ; vous pouvez en changer ensuite sur la même ligne. Son message et son
+scénario se créent tout seuls, et Meta valide le message avant le premier envoi.
 
 Les deux relances du panier ne marchent pas ensemble : allumer l'une éteint l'autre, pour qu'un panier ne reçoive
 qu'une relance. Un conseiller qui a déjà pris la conversation la garde. Si l'agent ne peut pas répondre (plus de crédit
@@ -128,6 +133,19 @@ mène plus à l'agent, quand l'agent n'est plus actif ou quand Meta n'a pas enco
 **Bon à savoir.** Le prénom est facultatif chez Shopify : beaucoup de clients ne le donnent pas, surtout avant
 d'abandonner leur panier. Un message qui contient le prénom part quand même, avec « à vous » à sa place (« Bonjour à
 vous » ; « there » pour un template en anglais).
+
+## Un agent IA pour les messages entrants
+
+La dernière ligne de la page, **Agent IA sur les messages entrants**, fait répondre un agent IA à tout message que ni un
+scénario, ni un mot-clé, ni votre équipe ne tient. C'est le réglage « Qui répond au client » de l'Accueil, lu et changé
+d'ici : changer l'un change l'autre.
+
+Choisissez l'agent, ou créez-le sur place, puis quand il répond : « à toute heure », ou « seulement quand vous êtes
+fermés ». Dans ce second cas, pendant vos heures d'ouverture, les messages vont à votre équipe, dans « À traiter » ;
+« Voir et modifier les horaires » les règle sans quitter la page.
+
+Si un autre répondeur est en place (l'agent de Meta, un scénario, votre application), la ligne le dit et vous demande de
+confirmer avant de le remplacer. Éteindre la ligne rend les messages à votre équipe.
 
 ## Le téléphone, obligatoire au paiement
 

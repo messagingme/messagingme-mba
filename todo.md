@@ -43,6 +43,22 @@ Les refaire demande de rejouer ces écrans avec Facebook et WhatsApp en anglais 
 de « Garder mon application » montre lui aussi la fenêtre de Meta en français, sous-titrée. En attendant, le guide `/evolution-api-z-api/` montre l'étape 9
 à la place de l'étape 6 sur ses pages traduites (entrée `contexte` de ses dictionnaires) : à défaire le jour où l'étape 6 existe en anglais.
 
+## 🟡 L'agent IA « seulement quand vous êtes fermés » : ce qui reste (2026-12-31)
+
+Livré le 2026-12-31 (plan `docs/superpowers/plans/2026-12-31-shopify-agent-ia-sur-place.md`). Relevés par la relecture du lot, non bloquants :
+
+- **`set_default_responder` ne porte pas la plage.** Depuis Claude, un agent répondeur garde la plage en vigueur (`plageEcrite`) ; elle ne se
+  règle que dans la console. Le paramètre demande de faire entrer la plage dans le choix gardé du bouton du oui (`ChoixRobotEcrit`, donc dans une
+  empreinte), puis `doc:md`, `vitrine:cas` et le plugin. Écart déclaré dans `tests/parite/champs.ts` (`PUT /repondeur`).
+- **La page du oui ne dit pas la plage** (`recapitulatifRepondeur`, `src/mise-en-ligne/repondeur.ts`) : avec « seulement fermé » en vigueur, elle
+  annonce encore « répond dès votre clic, à chaque nouveau contact ».
+- **Le besoin « Répondre hors horaires » du CSM** (`src/csm/besoins/repondeur-hors-horaires.ts`) : son niveau « Agent la nuit » passe encore par un
+  scénario répondeur à condition d'heures. La plage le remplace en un réglage : réécrire le niveau.
+- **La plage vaut aussi pour un visiteur du Live Chat** (la même remise) : ouvert, son message va à l'équipe. À confirmer avec Julien.
+- **`preparer` sur un numéro relié par QR code, ou un message refusé par Meta** : la relance naît sans message, et le scénario affiché sous le
+  dialogue montre un premier bloc vide. La ligne le dit (« à compléter »), la fin du dialogue non.
+- **Sur la cinquième ligne**, « Créer un autre agent IA » s'affiche au-dessus du choix de l'agent ; le placer dessous.
+
 ## 🟡 Un test des fonctions JS qui rougit quand le poste est saturé (2026-12-30)
 
 `tests/workflow-fonction-js.test.ts`, « après un fil tué, la fonction suivante tourne dans un fil neuf » (ligne 136), suppose que 50 ms

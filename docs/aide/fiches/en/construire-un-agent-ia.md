@@ -1,6 +1,6 @@
 ---
 slug: build-an-ai-agent
-traduit_de: ef2e92
+traduit_de: 1359ea
 description: Create a WhatsApp AI agent, set it up by talking to the assistant or tab by tab, activate it, then have it answer your customers.
 ---
 # Build an AI agent
@@ -136,10 +136,13 @@ in “Who answers the customer” and in a campaign’s choice of responder.
   the top of the record, erases it.
 
 **12. Have it answer the customer.** On the Home screen, “Who answers the customer” card: tick “An AI agent”, pick the
-agent among your active agents, then “Save”. The agents page links there.
+agent among your active agents and when it answers, then “Save”. The agents page links there.
 
 - It then answers every WhatsApp message that neither a scenario, nor a keyword, nor a member of your team is handling,
   taking into account what the contact has just written. Admins only.
+- When it answers: “at any time”, or “only when you are closed”. In the second case, during your business hours (those
+  of Settings, shown and editable right there), these messages go to your team, in “To handle”, and stay there until it
+  has answered; when you are closed, the agent answers.
 - Meta’s agent stays on, on standby: it only takes the contacts a “Send to MBA” block or a campaign hands it. If it was
   the one answering, the Home screen asks you to confirm, because it stops answering the conversations it holds.
 - With no scenario behind it, a stop rule or “No reply” ends its conversation; “Handed to a human”, “No source”, “Cap

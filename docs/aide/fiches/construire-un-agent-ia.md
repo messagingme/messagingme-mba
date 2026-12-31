@@ -147,10 +147,13 @@ scénario, dans « Qui répond au client » et dans le choix du répondeur d'une
   « Supprimer », en haut de la fiche, l'efface.
 
 **12. Le faire répondre au client.** Sur l'Accueil, carte « Qui répond au client » : cochez « Un agent IA », choisissez
-l'agent parmi vos agents actifs, puis « Enregistrer ». La page des agents y mène par un lien.
+l'agent parmi vos agents actifs et quand il répond, puis « Enregistrer ». La page des agents y mène par un lien.
 
 - Il répond alors à tout message WhatsApp que ni un scénario, ni un mot-clé, ni un membre de votre équipe ne tient, en
   tenant compte de ce que le contact vient d'écrire. Réservé aux administrateurs.
+- Quand il répond : « à toute heure », ou « seulement quand vous êtes fermés ». Dans ce second cas, pendant vos heures
+  d'ouverture (celles de Paramètres, visibles et modifiables sur place), ces messages vont à votre équipe, dans
+  « À traiter », et y restent tant qu'elle n'a pas répondu ; fermé, l'agent répond.
 - L'agent de Meta reste allumé, en veille : il ne prend plus que les contacts qu'un bloc « Envoyer au MBA » ou une
   campagne lui confie. Si c'était lui qui répondait, l'Accueil vous demande confirmation, parce qu'il cesse de répondre
   aux conversations qu'il tient.

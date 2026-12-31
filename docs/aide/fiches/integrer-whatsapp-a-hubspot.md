@@ -3,7 +3,7 @@ description: WhatsApp dans HubSpot : chaque conversation analysée devient une a
 ecran: integrations
 ancre_console: integration-hubspot
 source_section: Accueil (1re entrée du menu)
-source_empreinte: 6e1bb7
+source_empreinte: ed599c
 publique: oui
 rubrique: demarrer-console
 rang: 7
@@ -171,7 +171,7 @@ recevrait deux scénarios.
 HubSpot : lancer un scénario quand un deal atteint une étape ». Puis, dans Scénario > Automation > HubSpot, « Ajouter
 une étape » sous « Changement d'étape d'un deal » : choisissez le pipeline et l'étape.
 
-Le scénario s'ouvre sous la liste ; son premier
+Le scénario s'ouvre juste sous sa ligne ; son premier
 bloc, marqué « premier message », est le modèle, Service ou Marketing, envoyé au contact de la transaction quand elle arrive
 sur cette étape. Pour un modèle Marketing, l'accord de vos contacts est de votre responsabilité. Choisissez ce modèle, reliez ses variables aux champs de la fiche, publiez, puis allumez la ligne. Sous
 « Rendez-vous », « Ajouter un rendez-vous » sur un champ « date et heure » importé de HubSpot, avec le délai avant ou après : le
