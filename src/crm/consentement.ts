@@ -30,10 +30,11 @@ export function estDemandeArret(texte: string | null): boolean {
  * phrases de refus remontent par `estPeutEtreUnArret`.
  * 🔴 La liste vaut pour TOUS les espaces, quelle que soit leur langue. N'y entre ni un mot ordinaire ailleurs (« dur », stop
  * en turc ; « baja », acier en indonésien), ni un mot qui annule ou résilie autre chose que des messages (« iptal »,
- * « Darme de baja », « abbestellen ») : ceux-là remontent à confirmer. CANCELAR date du pilote brésilien (Julien, 2026-12-16).
+ * « Darme de baja », « abbestellen », et « Cancelar », la réponse ordinaire à un rappel de rendez-vous : Julien, 2026-12-31) :
+ * ceux-là remontent à confirmer.
  */
 const ARRET_SEUL = new RegExp(`^\\s*(${[
-  'sair|parar|cancelar',
+  'sair|parar',
   'abmelden',
   'disiscrivi(mi|ti)?|disiscrivermi|disiscrizione',
   // İ et ı, que `i` ne rapproche pas de « i ».
@@ -75,6 +76,7 @@ export function estPeutEtreUnArret(texte: string | null): boolean {
     /^(sair|parar)\b.*\b(lista|receber|mensage)/,
     // Les autres langues de la console (2026-12-31), même principe.
     /no (quiero|deseo) (recibir|m[aá]s mensajes)/,
+    /^cancelar[\s.!]*$/,
     /^[¡\s]*baja(?:[\s,.!]|por favor|gracias)*$/,
     /\b(dar(me|se|nos)?|da(d)?me|den?me) de baja/,
     /no me (escrib|env[ií]|contact|mand)\w* m[aá]s/,

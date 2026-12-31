@@ -48,15 +48,15 @@ describe('la règle qui AGIT ne bouge pas', () => {
 
 /**
  * LES MOTS DU REFUS AU BRÉSIL (pilote portugais, décision de Julien du 2026-12-16). Les modèles brésiliens impriment
- * « Responda SAIR », et un client brésilien qui répond SAIR, PARAR ou CANCELAR doit cesser de recevoir.
+ * « Responda SAIR », et un client brésilien qui répond SAIR ou PARAR doit cesser de recevoir.
  *
  * 🔴 SEULS, JAMAIS EN TÊTE DE PHRASE : « Cancelar o pedido » (annuler la commande) ou « Sair às 15h » sont des messages
  * ordinaires d'un client. Ancrés en début de message comme « stop », ils désabonneraient en silence, le défaut que
  * le test « arrêt maladie » fige pour le français ; ces phrases-là remontent au plus en « à confirmer ».
  */
 describe('les mots du refus au Brésil', () => {
-  it('🔴 SAIR, PARAR ou CANCELAR envoyés seuls désabonnent', () => {
-    for (const texte of ['SAIR', 'sair', ' Sair. ', 'PARAR', 'parar!', 'CANCELAR', 'Cancelar !']) {
+  it('🔴 SAIR ou PARAR envoyés seuls désabonnent', () => {
+    for (const texte of ['SAIR', 'sair', ' Sair. ', 'PARAR', 'parar!']) {
       expect(estDemandeArret(texte), texte).toBe(true);
       expect(classerDemandeArret(texte), texte).toBe('arret');
     }
@@ -106,7 +106,7 @@ describe('les mots du refus des autres langues', () => {
   it('🔴 un mot à deux sens, ou une phrase de refus, remonte en « à confirmer », sans désabonner', () => {
     for (const texte of [
       // « baja » est l'acier en indonésien ; les suivants résilient aussi un contrat, annulent un rendez-vous, ou disent une panne.
-      'BAJA', '¡BAJA!', 'baja por favor', 'Darme de baja', 'Dame de baja', 'Cancelar suscripción', 'abbestellen', 'Abmeldung', 'Cancellami',
+      'CANCELAR', 'Cancelar !', 'BAJA', '¡BAJA!', 'baja por favor', 'Darme de baja', 'Dame de baja', 'Cancelar suscripción', 'abbestellen', 'Abmeldung', 'Cancellami',
       'berhenti langganan', 'إلغاء الاشتراك', 'إلغاء الإشتراك', 'توقف',
       'quiero darme de baja', 'No quiero recibir más mensajes', 'no me escriban más', 'Ich möchte mich abmelden', 'Bitte keine Werbung mehr',
       'Melden Sie mich bitte ab', 'Bitte nicht mehr kontaktieren', 'vorrei disiscrivermi', 'Non voglio più ricevere messaggi',

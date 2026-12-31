@@ -144,9 +144,8 @@ export async function lireEmail(brut: Buffer): Promise<EmailLu> {
   };
 }
 
-/** 🔴 CANCELAR n'y vaut pas refus : en tête d'une réponse, il annule plutôt un rendez-vous ou une commande.
- *  Le mot STOP, ou celui d'une langue de la console, seul sur la première ligne : « Stop à la livraison du mardi » est une demande, pas un refus. */
+/** Le mot STOP, ou celui d'une langue de la console, seul sur la première ligne : « Stop à la livraison du mardi » est une demande, pas un refus. */
 export function estUnStopParEmail(texte: string): boolean {
   const ligne = texte.split('\n')[0]!.trim();
-  return /^(stopp?|unsubscribe|d[ée]sabonner|arr[êe]t)[\s.!]*$/i.test(ligne) || (estMotDArretSeul(ligne) && !/^cancelar/i.test(ligne));
+  return /^(stopp?|unsubscribe|d[ée]sabonner|arr[êe]t)[\s.!]*$/i.test(ligne) || estMotDArretSeul(ligne);
 }

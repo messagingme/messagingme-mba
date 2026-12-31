@@ -46,7 +46,8 @@ leur. STOP désabonnait déjà partout ; il manquait « Stopp » et le mot de ch
 
 Règle : la liste des mots du refus vaut pour tous les espaces à la fois. Un mot n'y entre que s'il ne veut rien dire d'ordinaire dans les
 autres langues (« dur », stop en turc ; « baja », acier en indonésien) et s'il ne sert pas aussi à annuler ou résilier autre chose (« iptal »,
-« Darme de baja », « abbestellen »). La relecture en a sorti sept que j'avais mis : ils remontent à confirmer.
+« Darme de baja », « abbestellen »). La relecture en a sorti sept que j'avais mis : ils remontent à confirmer. « Cancelar », admis seul
+depuis le pilote brésilien, les a rejoints le même jour (décision de Julien) : c'est la réponse ordinaire à un rappel de rendez-vous.
 
 ## 2026-12-31 : un modèle utilitaire se compte toujours, même dans la fenêtre de 24 h
 

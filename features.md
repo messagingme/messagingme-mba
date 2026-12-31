@@ -810,13 +810,13 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   « Stopper la simulation » désabonnerait quelqu'un qui voulait juste sortir d'un parcours ;
   quant à « stop » cherché n'importe où, il attraperait « je ne peux pas m'arrêter là ». Un faux
   positif ici coupe quelqu'un qui n'a rien demandé, et personne ne s'en aperçoit.
-  **Au Brésil** (2026-12-16, pilote portugais) : SAIR, PARAR ou CANCELAR désabonnent aussi, mais **envoyés seuls**,
+  **Au Brésil** (2026-12-16, pilote portugais) : SAIR ou PARAR désabonnent aussi, mais **envoyés seuls**,
   comme dans « Responda SAIR » : « Cancelar o pedido » est une commande à annuler, pas un refus. Une phrase de refus
   en portugais (« quero me descadastrar ») remonte dans l'écran Consentement, à confirmer.
   **Dans les autres langues de la console** (2026-12-31), même règle : STOP vaut partout, « Stopp » en allemand comme
   STOP, et le mot du pays **envoyé seul** désabonne (« Abmelden » en allemand, « Disiscrivimi » en italien, « RET » en turc,
-  « Berhenti » en indonésien, « إيقاف » en arabe). Une phrase de refus, ou un mot à deux sens (« BAJA », « Darme de baja », qui
-  résilie aussi un contrat), remonte dans l'écran Consentement, à confirmer.
+  « Berhenti » en indonésien, « إيقاف » en arabe). Une phrase de refus, ou un mot à deux sens (« CANCELAR », qui annule aussi
+  un rendez-vous, « BAJA », « Darme de baja », qui résilie aussi un contrat), remonte dans l'écran Consentement, à confirmer.
 
 - ✅ **Contacts / opt-in** : opt-in tracé, tags. **Identité = numéro OU BSUID** (compte WhatsApp d'un client qui
   n'a pas partagé son numéro, post-octobre) : le tableau porte **une colonne par identité** (Téléphone, BSUID,
