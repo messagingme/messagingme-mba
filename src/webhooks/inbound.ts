@@ -117,10 +117,22 @@ export interface FlowCompletion {
 export interface InboxStore {
   /**
    * Upsert la conversation (par tenant+wa_id) et insère le message (idempotent par wamid). `rouverte` : ce message
-   * vient de sortir la conversation de « Traité » ou d'Archivé ; seule cette écriture le sait sans course.
+   * vient de sortir la conversation de « Traité » ou d'Archivé ; `attenteLevee` : il vient de lever « En attente ».
+   * Seule cette écriture le sait sans course.
    */
-  recordInbound(tenantId: string, m: InboundMessage): Promise<{ rouverte: boolean }>;
+  recordInbound(tenantId: string, m: InboundMessage): Promise<{ rouverte: boolean; attenteLevee: boolean }>;
 }
+
+/**
+ * Les messages (`messageId`) qui ont changé le rangement de leur conversation, tels que leur écriture l'a dit : ils l'ont
+ * rouverte (« Traité » ou Archivé retiré), ou ils ont levé « En attente ». UN objet, lu tel quel par l'avance et par la
+ * remise : deux ensembles passés à part laisseraient un appelant oublier le second sans erreur.
+ */
+export interface Reouvertures {
+  rouvertes: ReadonlySet<string>;
+  attentesLevees: ReadonlySet<string>;
+}
+export const AUCUNE_REOUVERTURE: Reouvertures = { rouvertes: new Set(), attentesLevees: new Set() };
 
 /**
  * Corrige qui détient le fil d'après ce que Meta vient de dire (`ControleDuFil.entrantEnStandby`,
@@ -396,16 +408,17 @@ export interface DepsEntrants {
  *     premier message est STOP serait sinon créé `opted_in` juste après ;
  *  2. avant tout ce qui envoie : le handler appelle `processInbound` avant l'avance et les automations.
  *
- * Rend les messages (`messageId`) qui ont rouvert leur conversation (« Traité » ou Archivé retiré, `recordInbound`) :
- * la remise « personne ne suit » en tire une demande pour l'équipe qui tient encore le fil.
+ * Rend les messages qui ont rouvert leur conversation ou levé « En attente » (`Reouvertures`, `recordInbound`) : la
+ * remise « personne ne suit » en tire une demande pour l'équipe qui tient encore le fil.
  */
 export async function processInbound(
   entrants: readonly EntrantRattache[],
   store: InboxStore,
   deps: DepsEntrants,
-): Promise<ReadonlySet<string>> {
+): Promise<Reouvertures> {
   const { upsertContact, optOut, assignation, arriveePub, signalReponse, detenteur, widget } = deps;
   const rouvertes = new Set<string>();
+  const attentesLevees = new Set<string>();
   for (const { message: m, tenantId } of entrants) {
     if (!tenantId) continue;
     if (upsertContact) {
@@ -423,7 +436,9 @@ export async function processInbound(
         console.error('processInbound: opt-out ignoré:', messageDe(err));
       }
     }
-    if ((await store.recordInbound(tenantId, m)).rouverte) rouvertes.add(m.messageId);
+    const ecrit = await store.recordInbound(tenantId, m);
+    if (ecrit.rouverte) rouvertes.add(m.messageId);
+    if (ecrit.attenteLevee) attentesLevees.add(m.messageId);
     if (arriveePub) await arriveePub({ message: m, tenantId });
     if (signalReponse) {
       await tenter('processInbound: signal de réponse ignoré:', () => signalReponse(tenantId, m));
@@ -462,7 +477,7 @@ export async function processInbound(
       await tenter('processInbound: widget ignoré:', () => widget(tenantId, m));
     }
   }
-  return rouvertes;
+  return { rouvertes, attentesLevees };
 }
 
 /**

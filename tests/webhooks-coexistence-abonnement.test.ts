@@ -100,7 +100,7 @@ function reception() {
     tarifsMeta: aucunTarif, echecsLibres: aucunEchecLibre, ajustementCredit: aucunAjustementCredit, signauxAccuse: aucunSignalAccuse,
     inbox: {
       phoneNumberTenant: async (pn) => (pn === NUMERO_BUSINESS ? 't1' : null),
-      recordInbound: async (_t: string, m: InboundMessage) => { vu.entrants.push(m.messageId); return { rouverte: false }; },
+      recordInbound: async (_t: string, m: InboundMessage) => { vu.entrants.push(m.messageId); return { rouverte: false, attenteLevee: false }; },
     },
     arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, inboundOptOut: aucunStop,
     numerosDelies: async (ids) => { vu.delies.push([...ids]); return new Set(); },

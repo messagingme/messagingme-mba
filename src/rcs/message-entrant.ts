@@ -5,12 +5,16 @@ import type { InboundMessage } from '../webhooks/inbound';
 import { enfilerEvenementAutomation, type FileDEvenements } from '../automation/event-job';
 import { signalDeLaReponse, signalDesabonnement, type Emetteur } from '../signaux/emetteur';
 import { tenter } from '../lib/tenter';
+import { CAUSE_FIN_D_ATTENTE } from '../inbox/fil';
 import { messageDe } from '../lib/erreur';
 
 /** Les seules opérations dont a besoin le traitement d'une réponse RCS. */
 export interface DepsMessageEntrantRcs {
   optout: { markOptedOut(tenantId: string, from: string): Promise<boolean> };
-  inbox: { recordInbound(tenantId: string, message: InboundMessage, channel: 'rcs'): Promise<unknown> };
+  inbox: {
+    recordInbound(tenantId: string, message: InboundMessage, channel: 'rcs'): Promise<{ attenteLevee: boolean }>;
+    ouvrirUneDemande(tenantId: string, waId: string, cause: string): Promise<void>;
+  };
   contacts: { upsertFromInbound(tenantId: string, from: string, profileName: null): Promise<'created' | 'updated' | 'skipped'> };
   automations: FileDEvenements;
   signaux: Pick<Emetteur, 'emettreSignal'>;
@@ -36,7 +40,7 @@ export async function traiterMessageEntrantRcs(deps: DepsMessageEntrantRcs, tena
   }
 
   // Une position ou un fichier n'ont pas de texte : l'aperçu évite une bulle vide et conserve leur contenu.
-  await deps.inbox.recordInbound(tenantId, {
+  const { attenteLevee } = await deps.inbox.recordInbound(tenantId, {
     phoneNumberId: '',
     waId: mo.from,
     messageId: mo.messageId,
@@ -46,6 +50,11 @@ export async function traiterMessageEntrantRcs(deps: DepsMessageEntrantRcs, tena
     profileName: null,
     field: 'messages',
   }, 'rcs');
+  // Aucune remise « personne ne suit » sur ce canal : la réponse à une conversation « En attente » (0398) ouvre ici la
+  // demande qu'elle ouvrirait sur WhatsApp, sans quoi le balayage rendrait le client à un robot au délai suivant.
+  if (attenteLevee) {
+    await tenter('demande de fin d’attente RCS non ouverte:', () => deps.inbox.ouvrirUneDemande(tenantId, mo.from, CAUSE_FIN_D_ATTENTE));
+  }
 
   try {
     const issue = await deps.contacts.upsertFromInbound(tenantId, mo.from, null);

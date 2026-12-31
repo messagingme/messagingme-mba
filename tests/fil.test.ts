@@ -338,7 +338,7 @@ describe('décision 1 : l’escalade ne survit pas à un robot qui reprend le fi
       inbox: {
         listHeldControl: async () => [...b.lignes].map(([waId, l]) => ({
           tenantId: 't1', waId, owner: l.owner, changedAt: new Date(MAINTENANT - 3 * 3600_000),
-          lastMessageAt: new Date(MAINTENANT - 3600_000), escaladee: l.escaladeeLe !== null,
+          lastMessageAt: new Date(MAINTENANT - 3600_000), escaladee: l.escaladeeLe !== null, enAttente: l.enAttente,
         })),
       },
       reglages: { modesParTenant: async () => new Map([['t1', 'mba' as const]]) },
@@ -374,7 +374,7 @@ describe('décision 2 : une réponse de campagne « Inbox » arrive à l’équi
     const affectees: Array<[string, string]> = [];
     const deps: WebhookJobDeps = {
       store: { insertEvent: async () => true },
-      inbox: { recordInbound: async () => ({ rouverte: false }), phoneNumberTenant: async () => 't1' },
+      inbox: { recordInbound: async () => ({ rouverte: false, attenteLevee: false }), phoneNumberTenant: async () => 't1' },
       arriveesPub: aucuneArriveePub,
       routagePub: aucunRoutagePub,
       signalReponse: aucunSignalReponse,
@@ -427,7 +427,7 @@ describe('relecture du lot 4 : une réponse de campagne « Inbox » ne prend le 
     const prises: string[] = [];
     const deps: WebhookJobDeps = {
       store: { insertEvent: async () => true },
-      inbox: { recordInbound: async (_t, m) => { enregistres.push(m.messageId); return { rouverte: false }; }, phoneNumberTenant: async () => 't1' },
+      inbox: { recordInbound: async (_t, m) => { enregistres.push(m.messageId); return { rouverte: false, attenteLevee: false }; }, phoneNumberTenant: async () => 't1' },
       arriveesPub: aucuneArriveePub,
       routagePub: aucunRoutagePub,
       signalReponse: aucunSignalReponse,

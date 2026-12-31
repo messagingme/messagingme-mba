@@ -1,6 +1,6 @@
 import { messageDe } from '../lib/erreur';
 import type { EntrantRattache } from './rattachement';
-import type { InboundMessage } from './inbound';
+import { AUCUNE_REOUVERTURE, type InboundMessage, type Reouvertures } from './inbound';
 
 /**
  * L'agent de Meta (ou l'agent IA répondeur de l'espace, lot 5) prend la conversation quand un client écrit et que
@@ -16,14 +16,15 @@ export interface RemiseMbaEntrantDeps {
    * réponde. Les gardes (agent allumé, aucun parcours en attente, l'équipe dans son délai de reprise) vivent dans le
    * câblage (`ControleDuFil.remettreSiPersonneNeSuit`) ; ce module ne sait que lire un payload Meta. `entree.rouverte` :
    * un message de ce contact vient de sortir la conversation de « Traité » ou d'Archivé, ce qui ouvre une demande
-   * quand l'équipe garde le fil. `entree.messageDeclencheur` : le dernier message retenu du contact ;
+   * quand l'équipe garde le fil ; `entree.attenteLevee` : il vient de lever « En attente », et l'équipe garde le fil.
+   * `entree.messageDeclencheur` : le dernier message retenu du contact ;
    * `entree.redelivre` : Meta les avait tous déjà livrés (`alreadySeen`) ; `entree.reactionsSeules` : ce ne sont que
    * des réactions (un emoji posé sur un de nos messages, ou son retrait). Le répondeur IA en a besoin pour ne pas
    * répondre deux fois au même message, ni à un pouce levé ; l'agent de Meta les ignore.
    */
   remettre(
     tenantId: string, waId: string, contenu: string,
-    entree: { rouverte: boolean; messageDeclencheur: string | null; redelivre: boolean; reactionsSeules: boolean },
+    entree: { rouverte: boolean; attenteLevee: boolean; messageDeclencheur: string | null; redelivre: boolean; reactionsSeules: boolean },
   ): Promise<void>;
 }
 
@@ -47,7 +48,7 @@ function texteDuMessage(m: InboundMessage): string {
  * avalé par un jeton de test, n'est pas un client qui écrit sans que rien ne soit prévu. Isolé par contact (Meta
  * groupe plusieurs contacts) ; un échec n'est jamais fatal, le balayage reste le filet.
  *
- * `rouvertes` : les messages dont l'écriture a rouvert la conversation (`processInbound`). Un contact est dit rouvert
+ * `reouvertures` : les messages dont l'écriture a rouvert la conversation, ou levé « En attente » (`processInbound`). Un contact est dit rouvert
  * si l'un de ses messages retenus l'a fait, hors réaction : un 👍 sort d'Archivé sans rien demander à l'équipe.
  *
  * `dejaVus` : les messages que Meta avait déjà livrés (`alreadySeen` du handler). Un contact est dit redélivré si TOUS
@@ -64,11 +65,11 @@ export async function processRemiseMbaEntrant(
   entrants: readonly EntrantRattache[],
   deps: RemiseMbaEntrantDeps,
   consumed?: ReadonlySet<string>,
-  rouvertes: ReadonlySet<string> = new Set(),
+  reouvertures: Reouvertures = AUCUNE_REOUVERTURE,
   dejaVus: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const parContact = new Map<string, {
-    tenantId: string; waId: string; textes: string[]; rouverte: boolean; dernier: string | null; redelivre: boolean;
+    tenantId: string; waId: string; textes: string[]; rouverte: boolean; attenteLevee: boolean; dernier: string | null; redelivre: boolean;
     reactionsSeules: boolean;
   }>();
   for (const { message: m, tenantId } of entrants) {
@@ -78,11 +79,12 @@ export async function processRemiseMbaEntrant(
     if (!tenantId) continue;
     const cle = `${tenantId}:${m.waId}`;
     const contact = parContact.get(cle)
-      ?? { tenantId, waId: m.waId, textes: [], rouverte: false, dernier: null, redelivre: true, reactionsSeules: true };
+      ?? { tenantId, waId: m.waId, textes: [], rouverte: false, attenteLevee: false, dernier: null, redelivre: true, reactionsSeules: true };
     const texte = texteDuMessage(m);
     if (texte !== '') contact.textes.push(texte);
     const reaction = m.type === 'reaction';
-    if (!reaction && rouvertes.has(m.messageId)) contact.rouverte = true;
+    if (!reaction && reouvertures.rouvertes.has(m.messageId)) contact.rouverte = true;
+    if (!reaction && reouvertures.attentesLevees.has(m.messageId)) contact.attenteLevee = true;
     if (!reaction) contact.reactionsSeules = false;
     // Le dernier dans l'ordre du lot, celui de Meta, en sautant les réactions dès que le contact a écrit autre chose :
     // c'est lui que le parcours du répondeur naît en ayant reçu.
@@ -90,9 +92,9 @@ export async function processRemiseMbaEntrant(
     if (!dejaVus.has(m.messageId)) contact.redelivre = false;
     parContact.set(cle, contact);
   }
-  for (const { tenantId, waId, textes, rouverte, dernier, redelivre, reactionsSeules } of parContact.values()) {
+  for (const { tenantId, waId, textes, rouverte, attenteLevee, dernier, redelivre, reactionsSeules } of parContact.values()) {
     try {
-      await deps.remettre(tenantId, waId, textes.join('\n'), { rouverte, messageDeclencheur: dernier, redelivre, reactionsSeules });
+      await deps.remettre(tenantId, waId, textes.join('\n'), { rouverte, attenteLevee, messageDeclencheur: dernier, redelivre, reactionsSeules });
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('processRemiseMbaEntrant: remise ignorée:', messageDe(err));

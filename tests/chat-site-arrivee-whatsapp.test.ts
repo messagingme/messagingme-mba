@@ -188,7 +188,7 @@ describe('sa place dans la réception', () => {
     const relier = b.deps.suites.relier;
     await handleWebhookJob(recu([message]), {
       store: { insertEvent: async () => { noter('journal brut'); return true; } },
-      inbox: { phoneNumberTenant: async () => T, recordInbound: async () => { noter('écrit'); return { rouverte: false }; } },
+      inbox: { phoneNumberTenant: async () => T, recordInbound: async () => { noter('écrit'); return { rouverte: false, attenteLevee: false }; } },
       espacesPleins: { refuses: async () => { noter('porte d’un espace plein'); return null; }, prevenir: async () => {} },
       suitesDuSite: {
         ...b.deps, suites: { relier: async (t, c, m) => { noter('reliée'); return relier(t, c, m); } },

@@ -455,7 +455,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
     try {
       const c = await store.compterConversations(autre, TOUT_L_ESPACE);
       // `parGroupe` (lot 3 des groupes) : aucun groupe d'un autre espace n'y apparaît non plus.
-      expect(c).toEqual({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, voitNonAffectees: true, parMembre: [], parGroupe: [] });
+      expect(c).toEqual({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, enAttente: 0, nonAffectees: 0, voitNonAffectees: true, parMembre: [], parGroupe: [] });
     } finally {
       await pool.query('delete from tenants where id = $1', [autre]);
     }

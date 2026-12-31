@@ -40,14 +40,14 @@ describe('la règle partagée par le balayage et la remise', () => {
   it('le délai de l’espace prime sur le défaut, et 0 veut dire « jamais »', () => {
     expect(delaiHumainMs(null, DELAI_REPRISE_DEFAUT_MS)).toBe(DELAI_REPRISE_DEFAUT_MS);
     expect(delaiHumainMs(600, DELAI_REPRISE_DEFAUT_MS)).toBe(600_000);
-    expect(repriseDue({ owner: 'app_human', depuisMs: 30 * HEURE, escaladee: false }, 0)).toBe(false);
+    expect(repriseDue({ owner: 'app_human', depuisMs: 30 * HEURE, escaladee: false, enAttente: false }, 0)).toBe(false);
   });
 
   it('échu au délai, jamais sur une escalade sans réponse, et un fil non daté est échu', () => {
-    expect(repriseDue({ owner: 'app_human', depuisMs: 2 * HEURE, escaladee: false }, 2 * HEURE)).toBe(true);
-    expect(repriseDue({ owner: 'app_human', depuisMs: 2 * HEURE - 1, escaladee: false }, 2 * HEURE)).toBe(false);
-    expect(repriseDue({ owner: 'app_human', depuisMs: 30 * HEURE, escaladee: true }, 2 * HEURE)).toBe(false);
-    expect(repriseDue({ owner: 'app_human', depuisMs: null, escaladee: false }, 2 * HEURE)).toBe(true);
+    expect(repriseDue({ owner: 'app_human', depuisMs: 2 * HEURE, escaladee: false, enAttente: false }, 2 * HEURE)).toBe(true);
+    expect(repriseDue({ owner: 'app_human', depuisMs: 2 * HEURE - 1, escaladee: false, enAttente: false }, 2 * HEURE)).toBe(false);
+    expect(repriseDue({ owner: 'app_human', depuisMs: 30 * HEURE, escaladee: true, enAttente: false }, 2 * HEURE)).toBe(false);
+    expect(repriseDue({ owner: 'app_human', depuisMs: null, escaladee: false, enAttente: false }, 2 * HEURE)).toBe(true);
   });
 
   it('🔴 une seule écriture : le balayage et la remise appellent la même règle, aucun ne la recopie', () => {
@@ -156,7 +156,7 @@ describe('C : un client rouvre une conversation « Traité » ou archivée que l
     await b.fil.remettreSiPersonneNeSuit('t1', 'w', 'Vous êtes là ?', { rouverte: false });
     expect(b.appels).toEqual([]);
     expect(b.etat('w')?.owner).toBe('app_human');
-    expect(repriseDue({ owner: 'app_human', depuisMs: 3 * HEURE, escaladee: true }, 2 * HEURE)).toBe(false);
+    expect(repriseDue({ owner: 'app_human', depuisMs: 3 * HEURE, escaladee: true, enAttente: false }, 2 * HEURE)).toBe(false);
   });
 
   it('un message qui ne rouvre rien n’ouvre aucune demande', async () => {
@@ -212,7 +212,7 @@ describe('du webhook à la demande, sur le vrai job', () => {
     const b = bancDuFil({ conversations: { [WA]: { owner: 'app_human' } } });
     const deps: WebhookJobDeps = {
       store: { insertEvent: async () => true },
-      inbox: { recordInbound: async (_t, m) => ({ rouverte: rouvre.includes(m.messageId) }), phoneNumberTenant: async () => 't1' },
+      inbox: { recordInbound: async (_t, m) => ({ rouverte: rouvre.includes(m.messageId), attenteLevee: false }), phoneNumberTenant: async () => 't1' },
       arriveesPub: aucuneArriveePub,
       routagePub: aucunRoutagePub,
       signalReponse: aucunSignalReponse,
@@ -239,11 +239,11 @@ describe('du webhook à la demande, sur le vrai job', () => {
   });
 
   it('⚠️ une réaction qui sort d’Archivé ne demande rien à l’équipe', async () => {
-    const remises: boolean[] = [];
+    const remises: boolean[][] = [];
     const reaction = { id: 'wamid.E', from: WA, type: 'reaction', timestamp: '1789465356', reaction: { message_id: 'wamid.NOTRE', emoji: '👍' } };
     await processRemiseMbaEntrant(await entrantsDe(lot([reaction]), 't1'), {
-      remettre: async (_t, _w, _c, entree) => { remises.push(entree.rouverte); },
-    }, undefined, new Set(['wamid.E']));
-    expect(remises).toEqual([false]);
+      remettre: async (_t, _w, _c, entree) => { remises.push([entree.rouverte, entree.attenteLevee]); },
+    }, undefined, { rouvertes: new Set(['wamid.E']), attentesLevees: new Set(['wamid.E']) });
+    expect(remises).toEqual([[false, false]]);
   });
 });

@@ -37,6 +37,10 @@ class FauxMarques {
   async signalerConversation(t: string, id: string, v: boolean, par: unknown) { return this.noter('signale', t, id, v, par); }
   async marquerUrgente(t: string, id: string, v: boolean, par: unknown) { return this.noter('urgente', t, id, v, par); }
   async marquerTraitee(t: string, id: string, v: boolean, par: unknown) { return this.noter('traitee', t, id, v, par); }
+  refus: 'client_a_ecrit' | 'archivee' | null = null;
+  readonly vus: unknown[] = [];
+  async avantMiseEnAttente(t: string, id: string, vu?: string) { this.vus.push(vu); return t === T && id === CONV ? { waId: '33611', refus: this.refus } : null; }
+  async mettreEnAttente(t: string, id: string, v: boolean, par: unknown) { return this.noter('attente', t, id, v, par) ? 'fait' as const : 'inconnue' as const; }
 }
 
 class FauxReglages {
@@ -50,10 +54,11 @@ class FauxReglages {
   async setControlHandbackSeconds(tenant: string, s: number | null) { this.ecrits.push(`${tenant}:reprise:${s}`); this.controlHandbackSeconds = s; }
 }
 
-function monter(o: { transcrire?: (id: string, cible: string | null) => Promise<unknown>; sansTranscription?: boolean } = {}) {
+function monter(o: { priseRefusee?: boolean; transcrire?: (id: string, cible: string | null) => Promise<unknown>; sansTranscription?: boolean } = {}) {
   const marques = new FauxMarques();
   const reglages = new FauxReglages();
   const lues: string[] = [];
+  const prises: unknown[][] = [];
   const transcrits: Array<{ id: string; cible: string | null }> = [];
   const consommes: string[] = [];
   const deps = {
@@ -69,6 +74,7 @@ function monter(o: { transcrire?: (id: string, cible: string | null) => Promise<
       },
     },
     marquesConversation: marques,
+    fil: { reprendreLaMain: async (t: string, waId: string, par: unknown) => { prises.push([t, waId, par]); return o.priseRefusee ? 'refuse' : 'pris'; } },
     reglagesInbox: reglages,
     // Les deux règles de réaffectation (lot 3 des groupes), lues avec les autres réglages : leurs défauts ici.
     compte: { equipe: { groupes: { reglesAffectation: async () => ({ ...REGLES_PAR_DEFAUT }) } } },
@@ -87,7 +93,7 @@ function monter(o: { transcrire?: (id: string, cible: string | null) => Promise<
       };
     },
   } as unknown as DepsMcp;
-  return { deps, marques, reglages, lues, transcrits, consommes };
+  return { deps, marques, reglages, prises, lues, transcrits, consommes };
 }
 
 describe('l’Inbox depuis Claude (CSM, B10, livraison 2a)', () => {
@@ -121,6 +127,58 @@ describe('l’Inbox depuis Claude (CSM, B10, livraison 2a)', () => {
     // La lever en rangeant reste permis.
     await outil('update_conversation').executer(deps, T, { conversation_id: CONV, urgent: false, done: true }, MOI);
     expect(marques.ecrits.map((e) => e.quoi)).toEqual(['urgente', 'traitee']);
+  });
+
+  it('🔴 update_conversation, pending : poser prend le fil d’abord, signé de la même personne ; retirer ne prend rien', async () => {
+    const { deps, marques, prises } = monter();
+    expect(await outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: true }, MOI)).toEqual({ conversation_id: CONV, pending: true });
+    expect(prises).toEqual([[T, '33611', { collaborateur: 'u1' }]]);
+    expect(await outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: false }, MOI)).toEqual({ conversation_id: CONV, pending: false });
+    expect(prises).toHaveLength(1);
+    expect(marques.ecrits.map((e) => [e.quoi, e.valeur])).toEqual([['attente', true], ['attente', false]]);
+  });
+
+  it('🔴 update_conversation, pending : refusé avec Traité ou Archivé ; la prise refusée ne pose rien, ni les autres marques', async () => {
+    const { deps, marques, prises } = monter();
+    for (const avec of [{ done: true }, { archived: true }]) {
+      await expect(outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: true, ...avec }, MOI), JSON.stringify(avec)).rejects.toMatchObject({ code: 'invalid_args' });
+    }
+    expect(prises).toEqual([]);
+    const refus = monter({ priseRefusee: true });
+    await expect(outil('update_conversation').executer(refus.deps, T, { conversation_id: CONV, pending: true, flagged: true }, MOI)).rejects.toMatchObject({ code: 'unavailable' });
+    expect(refus.marques.ecrits).toEqual([]);
+    // La retirer en rangeant reste permis, et l'urgence se pose avec elle.
+    await outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: false, done: true }, MOI);
+    await outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: true, urgent: true }, MOI);
+    expect(marques.ecrits.map((e) => [e.quoi, e.valeur])).toEqual([['attente', false], ['traitee', true], ['attente', true], ['urgente', true]]);
+    const autre = '00000000-0000-4000-8000-0000000000ff';
+    for (const pending of [true, false]) {
+      await expect(outil('update_conversation').executer(deps, T, { conversation_id: autre, pending }, MOI)).rejects.toMatchObject({ code: 'not_found' });
+    }
+  });
+
+  it('🔴 update_conversation, pending sur une archivée : refusé en le disant ; `archived: false` la sort d’abord', async () => {
+    const { deps, marques } = monter();
+    marques.refus = 'archivee';
+    await expect(outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: true, flagged: true }, MOI)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('archived: false') });
+    expect(marques.ecrits).toEqual([]);
+    marques.refus = null;
+    await outil('update_conversation').executer(deps, T, { conversation_id: CONV, pending: true, archived: false }, MOI);
+    expect(marques.ecrits.map((e) => [e.quoi, e.valeur])).toEqual([['archive', false], ['attente', true]]);
+  });
+
+  it('🔴 update_conversation, seen_until : le client a écrit depuis, le refus dit de relire, et rien n’est pris ni écrit', async () => {
+    const { deps, marques, prises } = monter();
+    marques.refus = 'client_a_ecrit';
+    const args = { conversation_id: CONV, pending: true, flagged: true, seen_until: '2026-12-31T10:00:00.000Z' };
+    await expect(outil('update_conversation').executer(deps, T, args, MOI)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('get_messages') });
+    expect(marques.vus).toEqual(['2026-12-31T10:00:00.000Z']);
+    expect(prises).toEqual([]);
+    expect(marques.ecrits).toEqual([]);
+    // Sans fuseau, ou sans `pending: true` qu'il garde : refusé, jamais ignoré.
+    for (const a of [{ pending: true, seen_until: '2026-12-31T10:00:00' }, { pending: false, seen_until: args.seen_until }, { done: true, seen_until: args.seen_until }]) {
+      await expect(outil('update_conversation').executer(deps, T, { conversation_id: CONV, ...a }, MOI), JSON.stringify(a)).rejects.toMatchObject({ code: 'invalid_args' });
+    }
   });
 
   it('update_conversation : rien à changer, read: false, une valeur bancale sont refusés ; une conversation inconnue est introuvable', async () => {

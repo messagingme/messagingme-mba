@@ -40,7 +40,7 @@ async function recevoir(...messages: unknown[]) {
     store: { insertEvent: async () => true },
     inbox: {
       phoneNumberTenant: async () => 't1',
-      recordInbound: async (_t: string, m: InboundMessage) => { vus.enregistres.push(`${m.type}:${m.body}`); return { rouverte: false }; },
+      recordInbound: async (_t: string, m: InboundMessage) => { vus.enregistres.push(`${m.type}:${m.body}`); return { rouverte: false, attenteLevee: false }; },
     },
     arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
     numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur,

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { traiterMessageEntrantRcs, type DepsMessageEntrantRcs } from '../src/rcs/message-entrant';
+import { CAUSE_FIN_D_ATTENTE } from '../src/inbox/fil';
 import type { RcsMo } from '../src/rcs/callback';
 import type { InboundMessage } from '../src/webhooks/inbound';
 import type { AutomationEventJob } from '../src/automation/event-job';
@@ -11,7 +12,8 @@ const message = (over: Partial<RcsMo> = {}): RcsMo => ({
   fileUrl: null, filename: null, ...over,
 });
 
-function monde() {
+function monde(leve = false) {
+  const demandes: Array<{ tenantId: string; waId: string; cause: string }> = [];
   const ordre: string[] = [];
   const inbox: Array<{ tenantId: string; message: InboundMessage; channel: 'rcs' }> = [];
   const jobs: Array<{ name: string; job: AutomationEventJob; groupId: string | undefined }> = [];
@@ -19,7 +21,10 @@ function monde() {
   const avances: Array<{ tenantId: string; from: string; messageId: string; postbackData: string | null; channel: 'rcs' }> = [];
   const deps: DepsMessageEntrantRcs = {
     optout: { markOptedOut: async () => { ordre.push('optout'); return true; } },
-    inbox: { recordInbound: async (tenantId, m, channel) => { ordre.push('inbox'); inbox.push({ tenantId, message: m, channel }); } },
+    inbox: {
+      recordInbound: async (tenantId, m, channel) => { ordre.push('inbox'); inbox.push({ tenantId, message: m, channel }); return { attenteLevee: leve }; },
+      ouvrirUneDemande: async (tenantId, waId, cause) => { demandes.push({ tenantId, waId, cause }); },
+    },
     contacts: { upsertFromInbound: async () => { ordre.push('contact'); return 'created'; } },
     automations: { enqueue: async (name, data, opts) => {
       ordre.push('automation');
@@ -31,7 +36,7 @@ function monde() {
       avances.push({ tenantId, from, messageId, postbackData, channel });
     } },
   };
-  return { deps, ordre, inbox, jobs, signaux, avances };
+  return { deps, ordre, inbox, jobs, signaux, avances, demandes };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -54,6 +59,15 @@ describe('traiterMessageEntrantRcs', () => {
       tenantId: 'tenant-1', event: { kind: 'message', waId: '33612345678', body: 'STOP', isNewContact: true, channel: 'rcs' },
     } }]);
     expect(m.avances).toEqual([{ tenantId: 'tenant-1', from: '33612345678', messageId: 'mo-1', postbackData: null, channel: 'rcs' }]);
+  });
+
+  it('🔴 la réponse à une conversation « En attente » ouvre une demande : ce canal n’a pas de remise pour le faire', async () => {
+    const m = monde(true);
+    await traiterMessageEntrantRcs(m.deps, 'tenant-1', message());
+    expect(m.demandes).toEqual([{ tenantId: 'tenant-1', waId: '33612345678', cause: CAUSE_FIN_D_ATTENTE }]);
+    const sans = monde();
+    await traiterMessageEntrantRcs(sans.deps, 'tenant-1', message());
+    expect(sans.demandes).toEqual([]);
   });
 
   it('n’annonce pas un second désabonnement si le STOP avait déjà été enregistré', async () => {

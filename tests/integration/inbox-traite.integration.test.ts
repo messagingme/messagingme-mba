@@ -220,8 +220,8 @@ describe.skipIf(!url)('le statut « Traité » d une conversation', () => {
     // C'est l'information que la remise « personne ne suit » transforme en demande pour l'équipe : elle vient de
     // l'écriture elle-même, qui seule sait sans course.
     expect(await store.marquerTraitee(tenantId, convId, true, { collaborateur: null })).toBe(true);
-    expect(await store.recordInbound(tenantId, entrant('wamid.itest-traite-r1', 'finalement, une question'))).toEqual({ rouverte: true });
-    expect(await store.recordInbound(tenantId, entrant('wamid.itest-traite-r2', 'vous êtes là ?'))).toEqual({ rouverte: false });
+    expect(await store.recordInbound(tenantId, entrant('wamid.itest-traite-r1', 'finalement, une question'))).toEqual({ rouverte: true, attenteLevee: false });
+    expect(await store.recordInbound(tenantId, entrant('wamid.itest-traite-r2', 'vous êtes là ?'))).toEqual({ rouverte: false, attenteLevee: false });
   });
 
   it('l’état du fil lu par la remise : détenteur, temps écoulé depuis la bascule, escalade', async () => {
@@ -230,7 +230,7 @@ describe.skipIf(!url)('le statut « Traité » d une conversation', () => {
     expect(e.owner).toBe('app_human');
     expect(e.escaladee).toBe(false);
     expect(e.depuisMs!).toBeGreaterThan(3 * 3600_000 - 60_000);
-    expect(await store.etatDuFil(tenantId, '33600000999')).toEqual({ owner: 'app_workflow', depuisMs: null, escaladee: false });
+    expect(await store.etatDuFil(tenantId, '33600000999')).toEqual({ owner: 'app_workflow', depuisMs: null, escaladee: false, enAttente: false });
     // Et d'un autre espace, rien : le `tenant_id` du `where` est le contrôle.
     expect((await store.etatDuFil(autreTenantId, WA_ID)).owner).toBe('app_workflow');
   });

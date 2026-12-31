@@ -64,11 +64,11 @@ describe('processWorkflowAdvance', () => {
   });
 
   it('🔴 décisions 34 et 35 : l’entrée réelle de chaque message (il a rouvert la conversation, Meta l’a redélivré) arrive à advance', async () => {
-    const vus: Array<{ m: string; rouverte: boolean; redelivre: boolean }> = [];
+    const vus: Array<{ m: string; rouverte: boolean; attenteLevee: boolean; redelivre: boolean }> = [];
     await processWorkflowAdvance(await entrantsDe(payload), {
-      advance: async (_t, _w, m, _bp, entrant) => { vus.push({ m, rouverte: entrant.rouverte === true, redelivre: entrant.redelivre === true }); },
-    }, undefined, { rouvertes: new Set(['m1']), dejaVus: new Set(['m2']) });
-    expect(vus).toEqual([{ m: 'm1', rouverte: true, redelivre: false }, { m: 'm2', rouverte: false, redelivre: true }]);
+      advance: async (_t, _w, m, _bp, entrant) => { vus.push({ m, rouverte: entrant.rouverte === true, attenteLevee: entrant.attenteLevee === true, redelivre: entrant.redelivre === true }); },
+    }, undefined, { rouvertes: new Set(['m1']), attentesLevees: new Set(['m2']), dejaVus: new Set(['m2']) });
+    expect(vus).toEqual([{ m: 'm1', rouverte: true, attenteLevee: false, redelivre: false }, { m: 'm2', rouverte: false, attenteLevee: true, redelivre: true }]);
   });
 
   it('🔴 le bloc Question qui range sa réponse reçoit le type, le texte d’un message écrit seulement, et le MIME d’un fichier', async () => {

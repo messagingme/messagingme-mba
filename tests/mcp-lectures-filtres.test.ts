@@ -49,10 +49,10 @@ describe('list_conversations : les dossiers, le membre et la loupe de l’Inbox 
 
   it('🔴 chaque dossier, le membre et la loupe arrivent au magasin sous les options de la route, dans l’espace du jeton', async () => {
     const { deps, recus } = monter();
-    await appeler(deps, 'list_conversations', { urgent: true, customer_replied: true, flagged: true, archived: true, done: true, assigned_to: MEMBRE, q: '+33 6 12' });
+    await appeler(deps, 'list_conversations', { urgent: true, customer_replied: true, flagged: true, archived: true, done: true, pending: true, assigned_to: MEMBRE, q: '+33 6 12' });
     expect(recus).toEqual([{
       tenant: T,
-      o: { limit: 50, urgentes: true, repondues: true, signalees: true, archivees: true, traitees: true, affectee: MEMBRE, recherche: '+33 6 12' },
+      o: { limit: 50, urgentes: true, repondues: true, signalees: true, archivees: true, traitees: true, enAttente: true, affectee: MEMBRE, recherche: '+33 6 12' },
     }]);
   });
 
@@ -65,7 +65,7 @@ describe('list_conversations : les dossiers, le membre et la loupe de l’Inbox 
 
   it('un dossier, un membre ou une loupe à null valent une absence, comme les autres arguments du lot (relecture de la 8b)', async () => {
     const { deps, recus } = monter();
-    await appeler(deps, 'list_conversations', { urgent: null, customer_replied: null, flagged: null, done: null, archived: null, assigned_to: null, q: null });
+    await appeler(deps, 'list_conversations', { urgent: null, customer_replied: null, flagged: null, done: null, pending: null, archived: null, assigned_to: null, q: null });
     expect(recus.map((r) => r.o)).toEqual([{ limit: 50 }]);
   });
 

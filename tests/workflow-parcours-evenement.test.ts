@@ -645,7 +645,7 @@ describe('la réponse du contact à un parcours d’événement (advance)', () =
 
   it('🔴 décisions 34 et 35 : l’entrée réelle du message (réouverture, redélivrance) va à la remise hors parcours', async () => {
     silence();
-    const entree = { rouverte: true, redelivre: true };
+    const entree = { rouverte: true, attenteLevee: true, redelivre: true };
     // Décision 34 : un clic sur le premier message d'un événement frère, pendant que le parcours attend.
     const attend = bancReprise({ evenement: SIEN, horsParcours: 'confie' });
     await attend.executor.advance(ESPACE, WA, 'm1', 'btn:0', 'whatsapp', { ...clic('btn:0'), messageCite: 'wamid.frere', ...entree });
@@ -655,7 +655,7 @@ describe('la réponse du contact à un parcours d’événement (advance)', () =
     // Une entrée qui ne dit rien : ni réouverture ni redélivrance.
     const simple = bancReprise({ evenement: SIEN, endormi: 'evenement', horsParcours: 'confie' });
     await simple.executor.advance(ESPACE, WA, 'm3', null, 'whatsapp', { reaction: false, type: 'text', texte: 'Merci !' });
-    expect([attend.entrees, dort.entrees, simple.entrees]).toEqual([[entree], [entree], [{ rouverte: false, redelivre: false }]]);
+    expect([attend.entrees, dort.entrees, simple.entrees]).toEqual([[entree], [entree], [{ rouverte: false, attenteLevee: false, redelivre: false }]]);
   });
 
   it('🔴 décision 35 : rien pour une réaction, un message RCS, un fil qui n’est pas à nous, ni un parcours ORDINAIRE qui dort (son silence)', async () => {

@@ -201,7 +201,7 @@ function banc(o: { enAttente?: boolean; filiere?: 'api' | 'application' | null; 
       async recordInbound(_t, m: InboundMessage) {
         traces.push(`in:${m.waId}:${m.messageId}`);
         enregistres.add(m.messageId);
-        return { rouverte: false };
+        return { rouverte: false, attenteLevee: false };
       },
       async recordOutboundByWaId(_t, waId, msg) {
         traces.push(`out:${waId}:${msg.messageId}:${msg.origine}`);

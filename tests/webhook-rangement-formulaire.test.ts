@@ -30,7 +30,7 @@ function monter(parcours: RangementParLesParcours) {
     store: { insertEvent: async () => true },
     inbox: {
       phoneNumberTenant: async () => 't1',
-      recordInbound: async (_t: string, _m: InboundMessage) => ({ rouverte: false }),
+      recordInbound: async (_t: string, _m: InboundMessage) => ({ rouverte: false, attenteLevee: false }),
     },
     numerosDelies: aucunNumeroDelie,
     espacesPleins: aucunEspacePlein,

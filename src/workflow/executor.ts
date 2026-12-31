@@ -531,7 +531,7 @@ export interface WorkflowExecutorDeps {
    * `aucunRobotQuiCoexiste`.
    */
   remettreLeClicHorsParcours(
-    tenantId: string, waId: string, messageId: string, entree: { rouverte: boolean; redelivre: boolean },
+    tenantId: string, waId: string, messageId: string, entree: { rouverte: boolean; attenteLevee: boolean; redelivre: boolean },
   ): Promise<'confie' | 'ne_coexiste_pas'>;
   /**
    * Publie « ce tag vient d'être posé » pour les automations. Seulement sur un démarrage unitaire (réponse
@@ -660,10 +660,11 @@ export interface EntrantAvance {
   texte?: string | null;
   /**
    * Décisions 34 et 35 : ce que la remise saurait de ce message, pour celui que la remise hors parcours confie à une voie
-   * qui coexiste. `rouverte` : il a sorti la conversation de « Traité » ou d'Archivé ; `redelivre` : Meta l'avait déjà
-   * livré. Absents : non (RCS, reprises internes).
+   * qui coexiste. `rouverte` : il a sorti la conversation de « Traité » ou d'Archivé ; `attenteLevee` : il a levé
+   * « En attente » ; `redelivre` : Meta l'avait déjà livré. Absents : non (RCS, reprises internes).
    */
   rouverte?: boolean;
+  attenteLevee?: boolean;
   redelivre?: boolean;
   media?: { mime: string | null };
   /**
@@ -696,8 +697,8 @@ export function signalDeBloc(entrant: EntrantAvance): BlocDuMessage | undefined 
 }
 
 /** L'entrée réelle d'un message, telle que la remise hors parcours la reçoit (décisions 34 et 35). */
-function entreeReelle(entrant: EntrantAvance): { rouverte: boolean; redelivre: boolean } {
-  return { rouverte: entrant.rouverte === true, redelivre: entrant.redelivre === true };
+function entreeReelle(entrant: EntrantAvance): { rouverte: boolean; attenteLevee: boolean; redelivre: boolean } {
+  return { rouverte: entrant.rouverte === true, attenteLevee: entrant.attenteLevee === true, redelivre: entrant.redelivre === true };
 }
 
 /** Le genre de la pièce reçue, s'il est l'un de ceux que le bloc Question attend ; sinon `null`. */

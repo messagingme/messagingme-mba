@@ -110,8 +110,8 @@ describe('release : la minuterie de reprise après un humain', () => {
     const deps: ControlSweepDeps = {
       inbox: {
         listHeldControl: async () => [
-          { tenantId: 'avec', waId: 'a', owner: 'app_human', changedAt: ago(100 * H), lastMessageAt: dernierMessage, escaladee: false },
-          { tenantId: 'sans', waId: 'b', owner: 'app_human', changedAt: ago(100 * H), lastMessageAt: dernierMessage, escaladee: false },
+          { tenantId: 'avec', waId: 'a', owner: 'app_human', changedAt: ago(100 * H), lastMessageAt: dernierMessage, escaladee: false, enAttente: false },
+          { tenantId: 'sans', waId: 'b', owner: 'app_human', changedAt: ago(100 * H), lastMessageAt: dernierMessage, escaladee: false, enAttente: false },
         ],
       },
       reglages: {

@@ -21,15 +21,16 @@ export function delaiHumainMs(reglageSecondes: number | null, defautMs: number):
 
 /**
  * Le délai de ce fil est-il écoulé ? Jamais pour une escalade que personne n'a encore répondue (le client attend un
- * humain), ni pour un délai absent ou nul (l'espace garde la main). `depuisMs` : le temps écoulé depuis
+ * humain), ni pour une conversation « En attente » (0398 : c'est l'équipe qui attend le client, parfois des jours, et sa
+ * réponse doit lui revenir), ni pour un délai absent ou nul (l'espace garde la main). `depuisMs` : le temps écoulé depuis
  * `control_changed_at`, que la dernière réponse de l'équipe et son « Traité » remettent à maintenant ; `null` =
  * bascule ancienne, non datée, donc éligible (sinon bloquée pour toujours).
  */
 export function repriseDue(
-  fil: { owner: ControlOwner; depuisMs: number | null; escaladee: boolean },
+  fil: { owner: ControlOwner; depuisMs: number | null; escaladee: boolean; enAttente: boolean },
   delaiMs: number | undefined,
 ): boolean {
-  if (fil.owner === 'app_human' && fil.escaladee) return false;
+  if (fil.owner === 'app_human' && (fil.escaladee || fil.enAttente)) return false;
   if (delaiMs === undefined || delaiMs <= 0) return false;
   return fil.depuisMs === null || fil.depuisMs >= delaiMs;
 }

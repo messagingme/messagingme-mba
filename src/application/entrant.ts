@@ -131,7 +131,7 @@ export async function traiterEntrantApplication(job: JobEntrant, deps: DepsEntra
   // message serait « déjà reçu » et l'agent ne répondrait jamais.
   const aide = deps.aide !== null && deps.aide.espace === job.tenantId ? deps.aide : null;
   const suivi = aide === null ? null : await aide.suivi(m.waId);
-  const rouvertes = await processInbound(entrants, deps.inbox, deps.entrants);
+  const reouvertures = await processInbound(entrants, deps.inbox, deps.entrants);
   if (aide !== null) {
     // Compté pour savoir combien écrivent en premier ; masqué, c'est peut-être quelqu'un que nous aidons, sous un autre identifiant.
     if (suivi === null) journaliser('info', 'aide_premier_message_recu', { messageId: m.messageId, masque: m.waId.endsWith('@lid') });
@@ -140,6 +140,6 @@ export async function traiterEntrantApplication(job: JobEntrant, deps: DepsEntra
   // L'avance avant la remise, comme la réception de Meta (`src/webhooks/handler.ts`) : un message qu'un parcours a reçu
   // est à lui, la remise ne le confie pas une seconde fois à l'agent. Aucune redélivrance ici : un message déjà
   // enregistré est sorti plus haut (`dejaRecu`).
-  const parParcours = await processWorkflowAdvance(entrants, deps.avance, undefined, { rouvertes, dejaVus: new Set() });
-  await processRemiseMbaEntrant(entrants, deps.remise, parParcours, rouvertes);
+  const parParcours = await processWorkflowAdvance(entrants, deps.avance, undefined, { ...reouvertures, dejaVus: new Set() });
+  await processRemiseMbaEntrant(entrants, deps.remise, parParcours, reouvertures);
 }

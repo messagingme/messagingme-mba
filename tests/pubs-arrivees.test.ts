@@ -108,7 +108,7 @@ describe('handleWebhookJob : l’arrivée publicitaire', () => {
     const ordre: string[] = [];
     await handleWebhookJob(payload([message('wamid.h', '33611', referral)]), {
       store: { insertEvent: async () => true },
-      inbox: { phoneNumberTenant: async () => 't1', recordInbound: async () => ({ rouverte: false }) },
+      inbox: { phoneNumberTenant: async () => 't1', recordInbound: async () => ({ rouverte: false, attenteLevee: false }) },
       signalReponse: async () => { ordre.push('signal'); },
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,

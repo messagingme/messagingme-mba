@@ -265,7 +265,7 @@ describe('ce que la remise dit au répondeur : le dernier message, la redélivra
     const r = remises();
     await processRemiseMbaEntrant(await entrantsDe(LOT([{ id: 'wamid.1', body: 'Bonjour' }, { id: 'wamid.2', body: 'Vous livrez ?' }])), r.deps);
     expect(r.vues).toEqual([{
-      waId: WA, contenu: 'Bonjour\nVous livrez ?', entree: { rouverte: false, messageDeclencheur: 'wamid.2', redelivre: false, reactionsSeules: false },
+      waId: WA, contenu: 'Bonjour\nVous livrez ?', entree: { rouverte: false, attenteLevee: false, messageDeclencheur: 'wamid.2', redelivre: false, reactionsSeules: false },
     }]);
   });
 
@@ -277,21 +277,21 @@ describe('ce que la remise dit au répondeur : le dernier message, la redélivra
   it('🔴 rien que des réactions (un pouce, puis son retrait) : `reactionsSeules`', async () => {
     const r = remises();
     await processRemiseMbaEntrant(await entrantsDe(LOT([{ id: 'wamid.r1', reaction: POUCE }, { id: 'wamid.r2', reaction: '' }])), r.deps);
-    expect(r.vues).toEqual([{ waId: WA, contenu: '', entree: { rouverte: false, messageDeclencheur: 'wamid.r2', redelivre: false, reactionsSeules: true } }]);
+    expect(r.vues).toEqual([{ waId: WA, contenu: '', entree: { rouverte: false, attenteLevee: false, messageDeclencheur: 'wamid.r2', redelivre: false, reactionsSeules: true } }]);
   });
 
   it('🔴 JB2 (RS3) : un message SANS TEXTE qui n’est pas une réaction (contact, commande, type inconnu) n’est pas `reactionsSeules`', async () => {
     for (const sansTexte of Object.keys(SANS_TEXTE) as Array<keyof typeof SANS_TEXTE>) {
       const r = remises();
       await processRemiseMbaEntrant(await entrantsDe(LOT([{ id: 'wamid.v', sansTexte }])), r.deps);
-      expect(r.vues, sansTexte).toEqual([{ waId: WA, contenu: LIBELLE_SANS_TEXTE[sansTexte], entree: { rouverte: false, messageDeclencheur: 'wamid.v', redelivre: false, reactionsSeules: false } }]);
+      expect(r.vues, sansTexte).toEqual([{ waId: WA, contenu: LIBELLE_SANS_TEXTE[sansTexte], entree: { rouverte: false, attenteLevee: false, messageDeclencheur: 'wamid.v', redelivre: false, reactionsSeules: false } }]);
     }
   });
 
   it('🔴 un texte et une réaction : on lui doit une réponse, et le déclencheur est le TEXTE, même suivi d’une réaction', async () => {
     const r = remises();
     await processRemiseMbaEntrant(await entrantsDe(LOT([{ id: 'wamid.1', body: 'Merci' }, { id: 'wamid.r', reaction: POUCE }])), r.deps);
-    expect(r.vues).toEqual([{ waId: WA, contenu: 'Merci', entree: { rouverte: false, messageDeclencheur: 'wamid.1', redelivre: false, reactionsSeules: false } }]);
+    expect(r.vues).toEqual([{ waId: WA, contenu: 'Merci', entree: { rouverte: false, attenteLevee: false, messageDeclencheur: 'wamid.1', redelivre: false, reactionsSeules: false } }]);
   });
 
   it('🔴 redélivré : seulement si TOUS ses messages étaient déjà connus ; un seul neuf suffit à ce qu’on lui réponde', async () => {
@@ -414,7 +414,7 @@ function bout(o: OptionsBanc = {}) {
         boutonApresParcours: aucunAncienBouton,
       }),
     });
-    await processRemiseMbaEntrant(entrants, { remettre: b.fil.remettreSiPersonneNeSuit }, pris, new Set(), dejaVus);
+    await processRemiseMbaEntrant(entrants, { remettre: b.fil.remettreSiPersonneNeSuit }, pris, undefined, dejaVus);
   };
   return { b, mo, jobs, executor, job };
 }
@@ -696,7 +696,7 @@ describe('les autres gestes, agent de Meta éteint par le CHECK : le fil reste a
   it('le balayage laisse tel quel un fil `app_workflow` ancien : il n’y a pas d’agent de Meta à qui le rendre', async () => {
     const b = repondeur({ conversations: { w: { owner: 'app_workflow', changedAt: null } } });
     const rendues = await runControlSweep({
-      inbox: { listHeldControl: async () => [{ tenantId: ESPACE, waId: 'w', owner: 'app_workflow', changedAt: null, escaladee: false, lastMessageAt: new Date() }] },
+      inbox: { listHeldControl: async () => [{ tenantId: ESPACE, waId: 'w', owner: 'app_workflow', changedAt: null, escaladee: false, enAttente: false, lastMessageAt: new Date() }] },
       fil: b.fil,
       reglages: { modesParTenant: async () => new Map() },
       timeouts: { app_human: 7_200_000, mba: 86_400_000, app_workflow: 86_400_000 },

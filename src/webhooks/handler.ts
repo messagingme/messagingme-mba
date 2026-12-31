@@ -1,7 +1,7 @@
 import { parseWebhook } from './parse';
 import { processStatuses } from './delivery';
 import type { EchecsLibresSink, LivraisonTemplatesSink, NodeStatusSink, ParcoursSurEchecSink, RemiseMbaSurAccuse, SansWhatsappSink } from './delivery';
-import { estUneParole, extractInbound, processInbound } from './inbound';
+import { AUCUNE_REOUVERTURE, estUneParole, extractInbound, processInbound, type Reouvertures } from './inbound';
 import { processFlowCompletions } from './flow-mapping';
 import { rangerParLesParcours, type RangementParLesParcours } from './rangement-par-le-parcours';
 import { processWorkflowAdvance } from './workflow-advance';
@@ -259,8 +259,8 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
    * besoin d'un espace et rien n'est lu.
    */
   let entrants: readonly EntrantRattache[] = [];
-  // Les messages qui viennent de rouvrir leur conversation (« Traité » ou Archivé retiré), su par leur écriture même.
-  let rouvertes: ReadonlySet<string> = new Set();
+  // Les messages qui viennent de rouvrir leur conversation, ou de lever « En attente », su par leur écriture même.
+  let reouvertures: Reouvertures = AUCUNE_REOUVERTURE;
   if (deps.inbox && espaceDe) {
     /**
      * Juste après le rattachement, avant tout ce qui lit `field` : un `standby` d'un contact absent de la liste de
@@ -268,7 +268,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
      * liste par espace pour le lot ; en échec, elle lève avant l'enregistrement et fait rejouer le job.
      */
     entrants = await requalifierLesStandby(await rattacherLesEntrants(extractInbound(raw), espaceDe), deps.listeALArrivee);
-    rouvertes = await processInbound(entrants, deps.inbox, {
+    reouvertures = await processInbound(entrants, deps.inbox, {
       upsertContact: upsert, optOut: deps.inboundOptOut, assignation: inboundAssignation, signalReponse, detenteur: deps.detenteur,
       widget, arriveePub: (e) => processArriveesPub([e], deps.arriveesPub),
     });
@@ -356,7 +356,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
     await tenter('handleWebhookJob: avance workflow ignorée:', async () => {
       // Un message qu'un parcours a reçu est à lui : la remise ne le rejoue pas (voir `WorkflowAdvanceDeps.advance`).
       // L'entrée réelle (réouverture, redélivrance) suit le message qu'un parcours d'événement rend (décisions 34 et 35).
-      const parParcours = await processWorkflowAdvance(paroles, workflowAdvance, consumed, { rouvertes, dejaVus: alreadySeen });
+      const parParcours = await processWorkflowAdvance(paroles, workflowAdvance, consumed, { ...reouvertures, dejaVus: alreadySeen });
       if (parParcours.size > 0) consumed = new Set([...consumed, ...parParcours]);
     });
   }
@@ -368,7 +368,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
    */
   if (remiseMbaEntrant) {
     // `alreadySeen` : un message que Meta redélivre ne démarre pas une seconde fois le répondeur IA de l'espace.
-    await tenter('handleWebhookJob: remise à l’agent de Meta ignorée:', () => processRemiseMbaEntrant(paroles, remiseMbaEntrant, consumed, rouvertes, alreadySeen));
+    await tenter('handleWebhookJob: remise à l’agent de Meta ignorée:', () => processRemiseMbaEntrant(paroles, remiseMbaEntrant, consumed, reouvertures, alreadySeen));
   }
   /**
    * Bascules de contrôle et messages de l'agent de Meta. Isolé : ces événements sont les moins bien documentés, et

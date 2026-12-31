@@ -181,7 +181,7 @@ describe('🔴 le MBA allumé en veille ne reçoit RIEN tout seul (remise, « Re
       expect(await b.fil.rendreLaMain(T, W, { collaborateur: 'u1' })).toBe('app_workflow');
       const sweep = bancDuFil({ mode, mbaEnabled: true, ...cibles, conversations: { [W]: { owner: 'app_human', changedAt: null } } });
       const rendues = await runControlSweep({
-        inbox: { listHeldControl: async () => [{ tenantId: T, waId: W, owner: 'app_human', changedAt: new Date(0), lastMessageAt: new Date(), escaladee: false }] },
+        inbox: { listHeldControl: async () => [{ tenantId: T, waId: W, owner: 'app_human', changedAt: new Date(0), lastMessageAt: new Date(), escaladee: false, enAttente: false }] },
         timeouts: { app_human: 1000, mba: 1000, app_workflow: 1000 },
         reglages: { modesParTenant: async () => new Map([[T, mode]]) },
         fil: sweep.fil,
@@ -198,7 +198,7 @@ describe('🔴 le MBA allumé en veille ne reçoit RIEN tout seul (remise, « Re
     expect(await b.fil.rendreLaMain(T, W, { collaborateur: 'u1' })).toBe('mba');
     const sweep = bancDuFil({ mode: 'mba', mbaEnabled: true, conversations: { [W]: { owner: 'app_human', changedAt: null } } });
     await runControlSweep({
-      inbox: { listHeldControl: async () => [{ tenantId: T, waId: W, owner: 'app_human', changedAt: new Date(0), lastMessageAt: new Date(), escaladee: false }] },
+      inbox: { listHeldControl: async () => [{ tenantId: T, waId: W, owner: 'app_human', changedAt: new Date(0), lastMessageAt: new Date(), escaladee: false, enAttente: false }] },
       timeouts: { app_human: 1000, mba: 1000, app_workflow: 1000 },
       reglages: { modesParTenant: async () => new Map([[T, 'mba' as const]]) },
       fil: sweep.fil,

@@ -16,6 +16,9 @@ import {
 import { gardeEtendue } from '../auth/middleware';
 import { cacheCourt } from '../lib/cache-court';
 import { journaliser } from '../lib/journal';
+import { poserEnAttente } from '../inbox/en-attente';
+import type { RefusEnAttente } from '../inbox/store.pg';
+import { horodatageIso } from '../lib/horodatage-iso';
 import { CreditEpuise, IaFermeeParAgence, PlafondIaAtteint, RienATranscrire } from '../inbox/transcrire';
 import { MediaTropGros } from '../meta/media';
 import { MediaExpire, enTetesMedia } from '../inbox/media-entrant';
@@ -106,6 +109,14 @@ export interface InboxDep extends ConversationsRepondre {
    * Marque une conversation « Traité », ou retire ce statut. `false` = inconnue dans cet espace -> 404.
    */
   marquerTraitee(tenantId: string, conversationId: string, traitee: boolean, par: AuteurDuChangement): Promise<boolean>;
+  /**
+   * Pose ou retire « En attente » (0398), rien d'autre : pour POSER, passer par `poserEnAttente`, qui prend d'abord le fil.
+   */
+  mettreEnAttente(
+    tenantId: string, conversationId: string, enAttente: boolean, par: AuteurDuChangement, vuJusqua?: string,
+  ): Promise<'fait' | 'inconnue' | 'pas_a_l_equipe' | RefusEnAttente>;
+  /** Ce que `poserEnAttente` lit avant de prendre le fil. */
+  avantMiseEnAttente(tenantId: string, conversationId: string, vuJusqua?: string): Promise<{ waId: string; refus: RefusEnAttente | null } | null>;
   /**
    * À qui la conversation est confiée. `undefined` = conversation inconnue, `null` = confiée à personne.
    */
@@ -394,6 +405,19 @@ export const corpsEnvoiModele = z.object({
 export const corpsLancementScenario = z.object({ workflowId: texteNonBlanc });
 
 /**
+ * `POST .../mettre-en-attente` : `vuJusqua`, facultatif, dit jusqu'où la conversation a été lue (`seen_until`). Sans corps,
+ * aucune précondition ; illisible, 400 : ignoré, l'appelant croirait la précondition tenue.
+ */
+export const corpsMiseEnAttente = z.object({ vuJusqua: horodatageIso().optional() });
+
+/** Ce que la route `mettre-en-attente` dit d'un refus : 409, et un `code` que l'écran distingue. */
+const REFUS_EN_ATTENTE: Record<'prise_refusee' | RefusEnAttente, string> = {
+  prise_refusee: 'La conversation n’a pas pu être mise en attente : un robot la tient encore et peut répondre au contact. Réessayez dans un instant.',
+  archivee: 'Cette conversation est archivée : sortez-la des archives avant de la mettre en attente.',
+  client_a_ecrit: 'Le contact vient d’écrire : relisez la conversation avant de la mettre en attente.',
+};
+
+/**
  * `POST .../transcrire` : la langue de lecture du navigateur, l'une de celles de la console (`transcribe_message`, `translate_to`). Une autre valeur,
  * ou pas de corps du tout (la console n'en envoie aucun sans traduction), transcrit sans traduire : ignorée, jamais
  * refusée.
@@ -538,7 +562,7 @@ export function registerInbox(
     // filtre mal formé doit rendre la page normale, jamais une page vide qui se lirait « aucune conversation ».
     const q = (req.query ?? {}) as {
       limit?: unknown; beforeAt?: unknown; beforeId?: unknown; beforeUrgente?: unknown; id?: unknown;
-      aTraiter?: unknown; urgentes?: unknown; repondues?: unknown; signalees?: unknown; archivees?: unknown; traitees?: unknown; affectee?: unknown;
+      aTraiter?: unknown; urgentes?: unknown; repondues?: unknown; signalees?: unknown; archivees?: unknown; traitees?: unknown; enAttente?: unknown; affectee?: unknown;
       q?: unknown; groupe?: unknown;
     };
     const opts: ListConversationsOptions = {};
@@ -561,6 +585,8 @@ export function registerInbox(
     if (q.archivees === '1' || q.archivees === 'true') opts.archivees = true;
     // Le dossier « Traité ». Lu ici, sur la route : c'est la ligne qu'on oublie entre le magasin et l'écran.
     if (q.traitees === '1' || q.traitees === 'true') opts.traitees = true;
+    // Le dossier « En attente » (0398).
+    if (q.enAttente === '1' || q.enAttente === 'true') opts.enAttente = true;
     /**
      * Le filtre par membre (`?affectee=<id>`), supporté par le magasin et envoyé par l'écran : la route doit le
      * lire. `'aucune'` est une valeur, le dossier « Non affectées », pas une absence.
@@ -690,6 +716,36 @@ export function registerInbox(
       return reply.code(200).send({ traitee });
     });
   }
+
+  /**
+   * Mettre « En attente » / ne plus mettre en attente (0398), ouvert à tout rôle comme « Traité ». Poser prend le fil pour
+   * l'équipe d'abord (`poserEnAttente`) : un refus sort en 409 avec son `code`, et rien n'est posé. Retirer n'écrit que le statut.
+   */
+  app.post('/tenants/:tenantId/conversations/:conversationId/mettre-en-attente', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const { conversationId } = req.params as { conversationId: string };
+    const lu = corpsMiseEnAttente.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'vuJusqua : une date ISO 8601 avec son fuseau est attendue' });
+    const issue = estUuid(conversationId)
+      ? await poserEnAttente({ conversations: deps.inbox, fil: deps }, tenant, conversationId, parLaSession(req), lu.data.vuJusqua) : 'inconnue';
+    if (issue === 'inconnue') return reply.code(404).send({ error: 'conversation inconnue' });
+    if (issue !== 'fait') {
+      journaliser('warn', 'mise_en_attente_refusee', { tenantId: tenant, conversationId, raison: issue });
+      return reply.code(409).send({ error: REFUS_EN_ATTENTE[issue], code: issue });
+    }
+    invaliderCompteurs(tenant); // « À traiter », « Traité » et « En attente » viennent de changer de contenu.
+    return reply.code(200).send({ enAttente: true });
+  });
+
+  app.post('/tenants/:tenantId/conversations/:conversationId/ne-plus-attendre', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const { conversationId } = req.params as { conversationId: string };
+    if (!estUuid(conversationId) || (await deps.inbox.mettreEnAttente(tenant, conversationId, false, parLaSession(req))) === 'inconnue') {
+      return reply.code(404).send({ error: 'conversation inconnue' });
+    }
+    invaliderCompteurs(tenant);
+    return reply.code(200).send({ enAttente: false });
+  });
 
   /**
    * Ouvrir la conversation d'un contact depuis le mini-CRM. `POST` car elle écrit (un contact qui n'a jamais parlé

@@ -17,7 +17,7 @@ const ID2 = '22222222-2222-4222-8222-222222222222';
 function conv(id: string, curseur: string, urgente = false): ConversationSummary {
   return {
     id, waId: '33600000001', profileName: 'Léa', lastPreview: 'bonjour', lastMessageAt: curseur.slice(0, 23) + 'Z', curseur,
-    controlOwner: 'app_workflow', unread: false, assignedTo: null, assignedToName: null, contactId: 'ct-1', urgente,
+    controlOwner: 'app_workflow', unread: false, assignedTo: null, assignedToName: null, contactId: 'ct-1', urgente, enAttente: false,
   };
 }
 
@@ -34,6 +34,13 @@ describe('list_conversations : période, curseur, contact', () => {
     const { d } = deps([conv(ID1, '2026-10-19T09:00:00.123456Z')]);
     const r = (await outil.executer(d, T, {}, null)) as { conversations: Array<{ contact_id: string | null }> };
     expect(r.conversations[0]!.contact_id).toBe('ct-1');
+  });
+
+  it('🔴 dit de chaque conversation si l’équipe attend le contact (`pending`)', async () => {
+    const page = conv(ID1, '2026-12-31T10:00:00.000000Z');
+    const { d } = deps([page, { ...page, id: ID2, enAttente: true }]);
+    const r = (await outil.executer(d, T, {}, null)) as { conversations: Array<{ pending: boolean }> };
+    expect(r.conversations.map((c) => c.pending)).toEqual([false, true]);
   });
 
   it('since et until arrivent au store, en instants absolus', async () => {

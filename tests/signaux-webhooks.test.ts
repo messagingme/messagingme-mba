@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { handleWebhookJob } from '../src/webhooks/handler';
 import { destinataireDuStatut, instantDuStatut, type AccuseDuStatut } from '../src/webhooks/delivery';
-import { processInbound, type InboundMessage } from '../src/webhooks/inbound';
+import { AUCUNE_REOUVERTURE, processInbound, type InboundMessage } from '../src/webhooks/inbound';
 import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunTarif, aucunEchecLibre, aucunAjustementCredit, aucuneArriveePub, aucunRoutagePub, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 
@@ -67,13 +67,13 @@ describe('les accusés Meta passent au puits des signaux', () => {
 });
 
 describe('les entrants Meta passent au puits des signaux', () => {
-  const inbox = { recordInbound: async () => ({ rouverte: false }) };
+  const inbox = { recordInbound: async () => ({ rouverte: false, attenteLevee: false }) };
 
   it('🔴 la réponse passe au puits APRÈS son enregistrement, avec son espace', async () => {
     const ordre: string[] = [];
     await processInbound(
       await entrantsDe(entrant('text', { text: { body: 'bonjour' } }), T),
-      { recordInbound: async () => { ordre.push('enregistre'); return { rouverte: false }; } },
+      { recordInbound: async () => { ordre.push('enregistre'); return { rouverte: false, attenteLevee: false }; } },
       { optOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, signalReponse: async (t, m: InboundMessage) => { ordre.push(`signal:${t}:${m.messageId}`); } },
     );
     expect(ordre).toEqual(['enregistre', `signal:${T}:wamid.in1`]);
@@ -83,9 +83,9 @@ describe('les entrants Meta passent au puits des signaux', () => {
     let enregistres = 0;
     await expect(processInbound(
       await entrantsDe(entrant('text', { text: { body: 'bonjour' } }), T),
-      { recordInbound: async () => { enregistres += 1; return { rouverte: false }; } },
+      { recordInbound: async () => { enregistres += 1; return { rouverte: false, attenteLevee: false }; } },
       { optOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, signalReponse: async () => { throw new Error('file indisponible'); } },
-    )).resolves.toEqual(new Set());
+    )).resolves.toEqual(AUCUNE_REOUVERTURE);
     expect(enregistres).toBe(1);
   });
 
@@ -117,7 +117,7 @@ describe('les entrants Meta passent au puits des signaux', () => {
     const vus: string[] = [];
     await handleWebhookJob(entrant('button', { button: { text: 'Oui', payload: 'Oui' } }), {
       store,
-      inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false }) },
+      inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false, attenteLevee: false }) },
       arriveesPub: aucuneArriveePub,
       routagePub: aucunRoutagePub,
       signalReponse: async (_t, m) => { vus.push(`${m.type}:${m.body}`); },

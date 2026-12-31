@@ -10,7 +10,7 @@ import { FLOW_REF_KEY } from '../meta/flow-json';
 import { messagesEcartes, type EspacesPleins } from '../webhooks/espace-plein';
 import { appliquerFormulaires } from '../webhooks/flow-mapping';
 import type { FlowMappingDeps } from '../webhooks/handler';
-import { contentOf, processInbound, type DepsEntrants, type InboundContactUpsert, type InboundMessage } from '../webhooks/inbound';
+import { contentOf, processInbound, type DepsEntrants, type InboundContactUpsert, type InboundMessage, type Reouvertures } from '../webhooks/inbound';
 import { rangerParLesParcours } from '../webhooks/rangement-par-le-parcours';
 import { processRemiseMbaEntrant, type RemiseMbaEntrantDeps } from '../webhooks/remise-mba-entrant';
 import { processTriggers, type TriggerDeps } from '../webhooks/triggers';
@@ -171,18 +171,18 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
     if (r === 'created') nouveau = true;
     return r;
   };
-  const enregistrer = (): Promise<ReadonlySet<string>> => processInbound(entrants, deps.inbox, { ...deps.entrants, upsertContact });
+  const enregistrer = (): Promise<Reouvertures> => processInbound(entrants, deps.inbox, { ...deps.entrants, upsertContact });
 
-  let rouvertes: ReadonlySet<string>;
+  let reouvertures: Reouvertures;
   let pris: ReadonlySet<string> = new Set();
   if (j.ouvertureVue && workflowId !== null) {
     // Le premier message du scénario est déjà sous les yeux du visiteur : on l'écrit AVANT le sien, qui devient sa réponse. Il
     // n'est alors plus le premier message d'un inconnu, comme sur WhatsApp la réponse qui suit la phrase du widget.
     await upsertContact(tenantId, m);
     if (await arriver(`${m.messageId}:ouverture`)) nouveau = false;
-    rouvertes = await enregistrer();
+    reouvertures = await enregistrer();
   } else {
-    rouvertes = await enregistrer();
+    reouvertures = await enregistrer();
     // Parti sur ce message, il l'a pris : ni une automation par-dessus, ni une réponse à sa propre première question.
     if (await arriver(m.messageId)) pris = new Set([m.messageId]);
   }
@@ -192,8 +192,8 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
 
   const parAutomation = await processTriggers(entrants, { isNewContact: async () => nouveau, run: deps.lancerAutomations }, pris);
   pris = new Set([...pris, ...parAutomation]);
-  const parParcours = await processWorkflowAdvance(entrants, deps.avance, pris, { rouvertes, dejaVus: new Set() });
-  await processRemiseMbaEntrant(entrants, deps.remise, new Set([...pris, ...parParcours]), rouvertes);
+  const parParcours = await processWorkflowAdvance(entrants, deps.avance, pris, { ...reouvertures, dejaVus: new Set() });
+  await processRemiseMbaEntrant(entrants, deps.remise, new Set([...pris, ...parParcours]), reouvertures);
 }
 
 /**

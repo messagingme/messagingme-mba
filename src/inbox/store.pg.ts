@@ -90,6 +90,11 @@ export interface ConversationSummary {
    */
   traitee?: boolean;
   /**
+   * « En attente » (0398) : l'équipe a répondu et attend le contact. Hors d'« À traiter » jusqu'à son prochain message,
+   * et toujours un fil que l'équipe tient (`PgInboxStore.mettreEnAttente`).
+   */
+  enAttente: boolean;
+  /**
    * Marquée urgente (migration 0216), par un collaborateur ou un agent IA : la pastille rouge, le geste inverse du
    * menu, et le RANG du curseur de « À traiter » (`ListConversationsOptions.before.urgente`). Optionnel, lu comme
    * « pas urgente ».
@@ -122,6 +127,8 @@ export interface CompteursInbox {
   archivees: number;
   /** Non archivées et marquées « Traité ». Elles sont aussi comptées dans `tout`. */
   traitees: number;
+  /** Non archivées et « En attente » (0398). Elles sont aussi comptées dans `tout`. */
+  enAttente: number;
   /** Non archivées et confiées à personne. */
   nonAffectees: number;
   /** L'acteur voit-il le pot commun (lot 4) ? Sinon l'écran ne montre pas la ligne « Non affecté ». */
@@ -167,6 +174,8 @@ export interface ListConversationsOptions {
   archivees?: boolean;
   /** Le dossier « Traité » : non archivées, marquées « Traité ». Pas exclusif : elles restent dans « Tout ». */
   traitees?: boolean;
+  /** Le dossier « En attente » : non archivées, où l'équipe attend le contact. Pas exclusif : elles restent dans « Tout ». */
+  enAttente?: boolean;
   /**
    * Filtrer sur l'affectation : un identifiant de membre, ou `'aucune'` pour les conversations que personne
    * ne s'est vu confier. Absent = toutes, affectées ou non.
@@ -310,18 +319,37 @@ const UNREAD_SQL = `(exists (
  *    exclut la ligne ;
  *  - ou l'agent de Meta a escaladé (`escaladee_le`) : sa dernière phrase est sortante, mais le client attend un
  *    humain, jusqu'à la première réponse d'un opérateur ;
- *  - et personne ne l'a marqué « Traité » : le prochain vrai message du contact efface ce statut, une réaction
- *    (👍) non.
+ *  - et personne ne l'a marqué « Traité », ni « En attente » (0398 : l'équipe attend le contact, c'est l'inverse) : le
+ *    prochain vrai message du contact efface ces statuts, une réaction (👍) non.
  *
  * 🔴 Sans les e-mails : la page HubSpot, l'API publique et le panneau du chat du site lisent ce fragment, et n'en montrent aucun.
  */
-export const ATTEND_UN_MESSAGE_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null`;
+export const ATTEND_UN_MESSAGE_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null and c.en_attente_le is null`;
 
 /**
  * Le dossier « À traiter » de l'Inbox : ce qui précède, ou un e-mail reçu auquel personne n'a répondu, MÊME si un scénario ou un agent IA
  * suit le contact sur WhatsApp (décision de Julien du 2026-12-27 : le robot continue, l'e-mail attend l'équipe).
  */
-export const A_TRAITER_SQL = `((${ATTEND_UN_MESSAGE_SQL}) or (c.email_a_traiter_le is not null and c.traitee_le is null))`;
+export const A_TRAITER_SQL = `((${ATTEND_UN_MESSAGE_SQL}) or (c.email_a_traiter_le is not null and c.traitee_le is null and c.en_attente_le is null))`;
+
+/** Pourquoi une conversation ne se met pas « En attente » (0398), quel que soit son détenteur. */
+export type RefusEnAttente = 'client_a_ecrit' | 'archivee';
+
+/**
+ * Le refus de mettre `c` « En attente », ou nul : écrit UNE fois, lu avant de prendre le fil chez Meta
+ * (`avantMiseEnAttente`) puis dans l'écriture (`mettreEnAttente`).
+ *
+ * `archivee` : archiver lève le statut, les deux ne vont donc jamais ensemble ; posé là, il serait hors de tout dossier.
+ *
+ * `client_a_ecrit` : `vu` (un paramètre, nul = aucune précondition) dit jusqu'où l'appelant a lu. L'écran a quelques
+ * secondes de retard, et poser par-dessus un message que personne n'a vu le cacherait jusqu'au suivant. Comparé à
+ * `last_message_at` quand le contact a parlé en dernier, et à l'e-mail sans réponse, qui ne change pas ce sens. À la
+ * MILLISECONDE : un instant passé par un `Date` a perdu ses microsecondes, et le message lu paraîtrait plus récent.
+ */
+const refusEnAttenteSql = (c: string, vu: string): string => `case
+  when ${c}.archived_at is not null then 'archivee'
+  when coalesce((${c}.last_direction = 'in' and date_trunc('milliseconds', ${c}.last_message_at) > ${vu}::timestamptz)
+             or date_trunc('milliseconds', ${c}.email_a_traiter_le) > ${vu}::timestamptz, false) then 'client_a_ecrit' end`;
 
 /**
  * Le dossier « Le client a répondu », défini une fois : le client a écrit AU MOINS UNE FOIS dans ce fil, qu'il réponde à
@@ -498,7 +526,8 @@ export class PgInboxStore implements InboxStore {
      * Ce message rouvre-t-il la conversation ? Gouverné par le chemin appelant, jamais deviné ici : cet upsert
      * sert aussi les envois automatisés, et une campagne ne doit pas faire remonter chaque contact archivé.
      * Requis, pour qu'un nouvel appelant tranche. `archive` la sort d'Archivé (toute entrée du contact), `traite`
-     * retire « Traité » (un vrai message, pas une réaction : « merci 👍 » est le cas que ce statut règle).
+     * retire « Traité » (un vrai message, pas une réaction : « merci 👍 » est le cas que ce statut règle) et lève
+     * « En attente » : ce que l'équipe attendait vient d'arriver.
      */
     rouvre: { archive: boolean; traite: boolean },
     /**
@@ -507,22 +536,23 @@ export class PgInboxStore implements InboxStore {
      * traiter ». Obligatoire, sans défaut : un oubli rangerait le fil au mauvais endroit en silence.
      */
     sens: 'in' | 'out' | 'reaction',
-  ): Promise<{ id: string; rouverte: boolean }> {
-    const conv = await this.pool.query<{ id: string; rouverte: boolean }>(
+  ): Promise<{ id: string; rouverte: boolean; attenteLevee: boolean }> {
+    const conv = await this.pool.query<{ id: string; rouverte: boolean; attente_levee: boolean }>(
       // Un contact = une conversation, quel que soit le canal : c'est le message qui porte son canal. L'unique
       // (tenant_id, wa_id) arbitre ce ON CONFLICT, et la reprise de main vaut pour le contact entier.
       //
       // 🔴 CHEMIN DE CHAQUE MESSAGE REÇU, ET UNE SEULE INSTRUCTION. L'evenement « rouverte » (migration 0192)
       // s'ecrit dans la meme requete que l'upsert, et seulement si archived_at ou traitee_le etait pose AVANT
       // et ne l'est plus APRES : un message sur une conversation ni archivee ni traitee n'ecrit rien, et une
-      // reaction sur une conversation seulement traitee non plus (elle ne retire pas ce statut).
+      // reaction sur une conversation seulement traitee non plus (elle ne retire pas ce statut). « attente_levee »
+      // (0399) suit la meme regle, sous le meme drapeau que « Traite ».
       // « avant » est lu dans l'instantane de la requete (toutes les parties d'un WITH partagent le meme) : il
       // porte donc l'etat d'avant l'upsert. Ne le lit que le chemin qui peut rouvrir ($4 ou $6) : un envoi
       // sortant ne paie pas cette lecture. Fenetre residuelle, assumee : un rangement ecrit par une autre
       // transaction entre l'instantane et le verrou de ligne ; les entrants d'un meme contact sont serialises.
       // ⚠️ Aucun accent grave dans ce commentaire : il vit DANS un gabarit TypeScript.
       `with avant as (
-         select id, archived_at, traitee_le from conversations
+         select id, archived_at, traitee_le, en_attente_le from conversations
           where tenant_id = $1 and wa_id = $2 and ($4::boolean or $6::boolean)
        ),
        maj as (
@@ -550,24 +580,37 @@ export class PgInboxStore implements InboxStore {
          -- Et il lui retire le statut « Traite » (migration 0160), pour la meme raison et dans la meme
          -- ecriture : c'est ce qui la fait revenir dans « A traiter », que le fragment de ce dossier exclut
          -- tant que la colonne est posee. Drapeau A PART ($6) : une reaction ne le retire pas.
-         traitee_le = case when $6::boolean then null else conversations.traitee_le end
-       returning id, archived_at, traitee_le
+         traitee_le = case when $6::boolean then null else conversations.traitee_le end,
+         -- « En attente » (0398) se leve au meme message, sous le meme drapeau.
+         en_attente_le = case when $6::boolean then null else conversations.en_attente_le end,
+         -- 🔴 Et le delai de reprise repart de ce message : une attente dure des jours, le delai compte depuis la
+         -- derniere reponse de l equipe est donc deja ecoule. La remise garde le fil a l equipe parce que cette
+         -- ecriture lui dit que l attente est levee ; un job rejoue ne le sait plus, et rendrait le client a un robot.
+         control_changed_at = case when $6::boolean and conversations.en_attente_le is not null then now()
+                                   else conversations.control_changed_at end
+       returning id, archived_at, traitee_le, en_attente_le
        ),
-       rouverte as (
+       evenement as (
          insert into conversation_evenements (tenant_id, conversation_id, type, cause)
-         select $1, maj.id, 'rouverte', $8::text
+         select $1, maj.id, e.type, $8::text
            from maj join avant on avant.id = maj.id
-          where (avant.archived_at is not null and maj.archived_at is null)
-             or (avant.traitee_le is not null and maj.traitee_le is null)
-         returning conversation_id
+           cross join lateral (values
+             (case when (avant.archived_at is not null and maj.archived_at is null)
+                     or (avant.traitee_le is not null and maj.traitee_le is null) then 'rouverte' end),
+             (case when avant.en_attente_le is not null and maj.en_attente_le is null then 'attente_levee' end)
+           ) as e(type)
+          where e.type is not null
+         returning type
        )
        -- Rendu a l appelant : c est cette ecriture, et elle seule, qui sait que ce message a rouvert la
-       -- conversation. La remise personne-ne-suit en tire une demande pour l equipe, sans relecture qui ferait une course.
-       select maj.id, exists (select 1 from rouverte) as rouverte from maj`,
+       -- conversation, ou leve une attente. La remise personne-ne-suit en tire une demande pour l equipe, sans
+       -- relecture qui ferait une course.
+       select maj.id, exists (select 1 from evenement where type = 'rouverte') as rouverte,
+              exists (select 1 from evenement where type = 'attente_levee') as attente_levee from maj`,
       [tenantId, waId, preview, rouvre.archive, sens === 'out' ? 'out' : 'in', rouvre.traite, sens === 'reaction', CAUSE_MESSAGE_DU_CONTACT],
     );
     const r = conv.rows[0]!;
-    return { id: r.id, rouverte: r.rouverte === true };
+    return { id: r.id, rouverte: r.rouverte === true, attenteLevee: r.attente_levee === true };
   }
 
   /**
@@ -717,18 +760,20 @@ export class PgInboxStore implements InboxStore {
   /**
    * Le fil tel que la remise « personne ne suit » le lit (`ControleDuFil.remettreSiPersonneNeSuit`) : détenteur,
    * temps écoulé depuis `control_changed_at` (mesuré par la base, comme l'instant qu'elle a posé ; `null` = non daté)
-   * et escalade sans réponse. Sans conversation, `sansConversation`, comme `getControlOwner`.
+   * escalade sans réponse et « En attente ». Sans conversation, `sansConversation`, comme `getControlOwner`.
    */
-  async etatDuFil(tenantId: string, waId: string): Promise<{ owner: ControlOwner; depuisMs: number | null; escaladee: boolean }> {
-    const res = await this.pool.query<{ control_owner: ControlOwner; depuis_ms: number | null; escaladee: boolean }>(
+  async etatDuFil(tenantId: string, waId: string): Promise<{ owner: ControlOwner; depuisMs: number | null; escaladee: boolean; enAttente: boolean }> {
+    const res = await this.pool.query<{ control_owner: ControlOwner; depuis_ms: number | null; escaladee: boolean; en_attente: boolean }>(
       `select control_owner,
               (extract(epoch from (now() - control_changed_at)) * 1000)::float8 as depuis_ms,
-              escaladee_le is not null as escaladee
+              escaladee_le is not null as escaladee, en_attente_le is not null as en_attente
          from conversations where tenant_id = $1 and wa_id = $2`,
       [tenantId, waId],
     );
     const r = res.rows[0];
-    return r ? { owner: r.control_owner, depuisMs: r.depuis_ms, escaladee: r.escaladee } : { owner: await this.sansConversation(tenantId, waId), depuisMs: null, escaladee: false };
+    return r
+      ? { owner: r.control_owner, depuisMs: r.depuis_ms, escaladee: r.escaladee, enAttente: r.en_attente }
+      : { owner: await this.sansConversation(tenantId, waId), depuisMs: null, escaladee: false, enAttente: false };
   }
 
   /**
@@ -863,6 +908,8 @@ export class PgInboxStore implements InboxStore {
     // ou l'état d'attente d'une fin de parcours, n'ouvre rien : ce n'est pas une attente du client. Et l'escalade qui
     // sort la conversation d'Archivé ou de Traité le dit aussi (`desarchivee`, `non_traitee`), sans quoi la frise la
     // montrerait encore rangée. L'état d'avant est lu dans un sous-select VERROUILLÉ.
+    // 🔴 « En attente » (0398) n'existe que sur un fil de l'équipe : toute bascule qui le lui retire lève le statut ici
+    // (`attente_levee`, avec l'auteur ou la cause de la bascule), sinon la réponse du client partirait au robot.
     // ⚠️ `rendAgentDeMeta` passe AVANT la lecture des colonnes : « Rendre la main » sur un fil que notre colonne
     // croit déjà `mba`, quand l'agent est le répondeur, écrit `app_workflow` (on ne rouvre que notre côté), et la règle
     // des colonnes y lisait un fil qui QUITTE l'agent, donc `prise_mba` signée de l'opérateur, l'inverse de son geste
@@ -874,9 +921,10 @@ export class PgInboxStore implements InboxStore {
                                     when $8::boolean and $3 = 'app_human' then now()
                                     else c.escaladee_le end,
                 traitee_le = case when $8::boolean and $3 = 'app_human' then null else c.traitee_le end,
-                archived_at = case when $8::boolean and $3 = 'app_human' then null else c.archived_at end
+                archived_at = case when $8::boolean and $3 = 'app_human' then null else c.archived_at end,
+                en_attente_le = case when $3 = 'app_human' then c.en_attente_le end
            from (select id as avant_id, control_owner as ancien_detenteur, traitee_le as ancienne_traitee,
-                        archived_at as ancienne_archive
+                        archived_at as ancienne_archive, en_attente_le as ancienne_attente
                    from conversations where tenant_id = $1 and wa_id = $2 for no key update) avant
           where c.id = avant.avant_id
             and c.control_owner is distinct from $3
@@ -885,8 +933,9 @@ export class PgInboxStore implements InboxStore {
                  or ($7::timestamptz is not null and $7::timestamptz > c.escaladee_le))
             and not ($13::boolean and c.control_owner = 'app_workflow'
                      and ${parcoursTientLeFilSql({ tenant: 'c.tenant_id', waId: 'c.wa_id', delaiMs: String(DELAI_PARCOURS_TIENT_LE_FIL_MS) })})
-         returning c.id, avant.ancien_detenteur, avant.ancienne_traitee, avant.ancienne_archive,
-                   c.traitee_le, c.archived_at
+            and not ($14::boolean and c.en_attente_le is not null)
+         returning c.id, avant.ancien_detenteur, avant.ancienne_traitee, avant.ancienne_archive, avant.ancienne_attente,
+                   c.traitee_le, c.archived_at, c.en_attente_le
        ),
        evenement as (
          insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, cause)
@@ -898,14 +947,15 @@ export class PgInboxStore implements InboxStore {
                    when $3 = 'app_workflow' and maj.ancien_detenteur = 'app_human' then 'rendue_scenario' end),
              (case when $12::boolean and $3 = 'app_human' and maj.ancien_detenteur in ('app_workflow', 'mba') then 'escaladee' end),
              (case when maj.ancienne_archive is not null and maj.archived_at is null then 'desarchivee' end),
-             (case when maj.ancienne_traitee is not null and maj.traitee_le is null then 'non_traitee' end)
+             (case when maj.ancienne_traitee is not null and maj.traitee_le is null then 'non_traitee' end),
+             (case when maj.ancienne_attente is not null and maj.en_attente_le is null then 'attente_levee' end)
            ) as e(type)
           where e.type is not null
        )
        select id from maj`,
       [tenantId, waId, owner, only ? [...only] : null, opts.saufEscalade === true, opts.effacerEscalade === true,
        opts.messageEnvoyeLe ?? null, opts.escalade === true, auteur.acteur, auteur.cause, opts.rendAgentDeMeta === true,
-       opts.ouvreUneDemande === true, opts.saufParcours === true],
+       opts.ouvreUneDemande === true, opts.saufParcours === true, opts.saufEnAttente === true],
     );
     return (res.rowCount ?? 0) > 0;
   }
@@ -933,6 +983,11 @@ export class PgInboxStore implements InboxStore {
    * par un message du contact, ne doit pas l'ignorer juste après « Rendre la main ». Hors de ces cas, une passation sur
    * un fil `app_workflow` reste une escalade : « Rendre la main » l'écrit quand l'agent est le répondeur et garde le fil
    * chez Meta.
+   *
+   * 🔴 NI SUR UNE CONVERSATION « EN ATTENTE » (0398) : poser ce statut retire le contact de la liste de l'agent, qui n'a
+   * donc plus rien à passer ; ce qui arrive est l'écho de notre prise, deux secondes plus tard. Rien n'est écrit, et la
+   * fonction rend `false` : ni statut levé, ni escalade, ni demande de Performance, ni e-mail à l'équipe. Une vraie demande
+   * du client, elle, est un message, et c'est ce message qui lève l'attente.
    */
   async marquerEscalade(tenantId: string, waId: string, cause: string): Promise<boolean> {
     const res = await this.pool.query<{ passee: boolean }>(
@@ -952,6 +1007,7 @@ export class PgInboxStore implements InboxStore {
          where not (conversations.control_owner = 'app_workflow'
                     and (${parcoursTientLeFilSql({ tenant: '$1', waId: '$2', delaiMs: String(DELAI_PARCOURS_TIENT_LE_FIL_MS) })}
                          or conversations.control_changed_at > now() - interval '${MARGE_DEMARRAGE_PARCOURS}'))
+           and conversations.en_attente_le is null
          returning id
        ),
        evenement as (
@@ -1035,7 +1091,7 @@ export class PgInboxStore implements InboxStore {
   async listHeldControl(
     limit = 500,
     ageScenarioMs = 0,
-  ): Promise<Array<{ tenantId: string; waId: string; owner: ControlOwner; changedAt: Date | null; lastMessageAt: Date | null; escaladee: boolean }>> {
+  ): Promise<Array<{ tenantId: string; waId: string; owner: ControlOwner; changedAt: Date | null; lastMessageAt: Date | null; escaladee: boolean; enAttente: boolean }>> {
     /**
      * Les fils tenus par un scénario entrent aussi, puisqu'un parcours reprend le fil pour de vrai (le contact
      * quitte la liste de l'agent de Meta) : un parcours abandonné le garderait à jamais. Leur délai est fixe, donc filtré ici ; sans ce filtre, `app_workflow`
@@ -1049,7 +1105,8 @@ export class PgInboxStore implements InboxStore {
      * (le template d'une campagne), et `confier` prend un `release` refusé pour un succès (défaut à part, `todo.md`).
      *
      * Les escalades sortent du lot en SQL : elles s'accumulaient en tête du tri et pouvaient remplir les 500
-     * places. La garde de `runControlSweep` reste le contrat.
+     * places. Les « En attente » (0398) aussi, pour la même raison, plus forte : elles durent des jours par nature. La
+     * garde de `runControlSweep` reste le contrat.
      *
      * 🔴 AGENT IA « SEULEMENT QUAND VOUS ÊTES FERMÉS » (0401, Julien, 2026-12-31) : CE QUE L'ÉQUIPE A DANS « À TRAITER »
      * N'EN SORT PAS TOUT SEUL. Ouvert, la remise passe le message à l'équipe SANS la marque d'escalade, pour que
@@ -1070,10 +1127,11 @@ export class PgInboxStore implements InboxStore {
      * (`./parcours-tient-le-fil.ts`), la même que la remise à l'arrivée d'un message et que le signal de passation de
      * Meta ; le délai passé ici la borne, et `rendreApresInactivite` la rejoue au moment d'écrire.
      */
-    const res = await this.pool.query<{ tenant_id: string; wa_id: string; control_owner: ControlOwner; control_changed_at: Date | null; last_message_at: Date | null; escaladee: boolean }>(
-      `select tenant_id, wa_id, control_owner, control_changed_at, last_message_at, escaladee_le is not null as escaladee
+    const res = await this.pool.query<{ tenant_id: string; wa_id: string; control_owner: ControlOwner; control_changed_at: Date | null; last_message_at: Date | null; escaladee: boolean; en_attente: boolean }>(
+      `select tenant_id, wa_id, control_owner, control_changed_at, last_message_at, escaladee_le is not null as escaladee,
+              en_attente_le is not null as en_attente
        from conversations c
-       where (escaladee_le is null or control_owner <> 'app_human')
+       where ((escaladee_le is null and en_attente_le is null) or control_owner <> 'app_human')
          and not (c.control_owner = 'app_human' and ${ATTEND_UN_MESSAGE_SQL}
                   and exists (select 1 from tenant_settings s
                                where s.tenant_id = c.tenant_id
@@ -1099,6 +1157,7 @@ export class PgInboxStore implements InboxStore {
       changedAt: r.control_changed_at,
       lastMessageAt: r.last_message_at,
       escaladee: r.escaladee === true,
+      enAttente: r.en_attente === true,
     }));
   }
 
@@ -1118,14 +1177,14 @@ export class PgInboxStore implements InboxStore {
   /**
    * `channel` : le fil est unique par contact, c'est la bulle qui porte le tuyau. Absent -> WhatsApp, et toujours `site` sur
    * le fil d'un visiteur (`canalDuFil`). Rend `rouverte` : ce message vient de sortir la conversation de « Traité » ou
-   * d'Archivé (l'événement `rouverte`).
+   * d'Archivé (l'événement `rouverte`) ; et `attenteLevee` : il vient de lever « En attente » (`attente_levee`).
    */
-  async recordInbound(tenantId: string, m: InboundMessage, channel: Canal = 'whatsapp'): Promise<{ rouverte: boolean }> {
+  async recordInbound(tenantId: string, m: InboundMessage, channel: Canal = 'whatsapp'): Promise<{ rouverte: boolean; attenteLevee: boolean }> {
     const preview = m.body ?? m.buttonPayload ?? `[${m.type}]`;
-    // Un message du contact rouvre la conversation (hors d'Archivé, plus « Traité ») : seul chemin qui le fait.
-    // Une réaction (👍) sort seulement d'Archivé, sans retirer « Traité » ni changer qui a parlé en dernier ; un message supprimé non plus.
+    // Un message du contact rouvre la conversation (hors d'Archivé, plus « Traité » ni « En attente »).
+    // Une réaction (👍) sort seulement d'Archivé, sans retirer « Traité » ni « En attente » ni changer qui a parlé en dernier ; un message supprimé non plus.
     const reaction = m.type === 'reaction' || m.type === 'revoke';
-    const { id: conversationId, rouverte } = await this.upsertConversationByWaId(
+    const { id: conversationId, rouverte, attenteLevee } = await this.upsertConversationByWaId(
       tenantId, m.waId, preview, { archive: true, traite: !reaction }, reaction ? 'reaction' : 'in',
     );
     const ecrit = await this.pool.query(
@@ -1138,14 +1197,15 @@ export class PgInboxStore implements InboxStore {
     );
     // Un message redélivré par Meta (même identifiant) n'est pas une nouvelle activité.
     if ((ecrit.rowCount ?? 0) > 0) await this.noterActivite(tenantId, conversationId);
-    return { rouverte };
+    return { rouverte, attenteLevee };
   }
 
   /**
    * LA CONVERSATION D'UN VISITEUR DU SITE CONTINUE À SON NUMÉRO, dans la transaction de l'appelant (`PgSuites.relier`). Sans conversation
    * WhatsApp, la sienne change d'adresse ; sinon ses messages y passent, à leur date, et la sienne disparaît.
    * 🔴 L'équipe garde ce qu'elle tenait, d'un côté ou de l'autre. Affectation, urgence et signalement du visiteur ne remplacent jamais ceux du
-   * client. Ni l'aperçu ni le dernier message : celui qui arrive de WhatsApp les écrit.
+   * client. Ni l'aperçu ni le dernier message : celui qui arrive de WhatsApp les écrit. Ni « Traité » ni « En attente » : le visiteur vient
+   * d'écrire, personne ne l'attend plus.
    */
   async reunirLesFils(q: Pick<PoolClient, 'query'>, tenantId: string, visiteurId: string, waId: string, contactId: string | null): Promise<void> {
     const lus = await q.query<{ id: string; wa_id: string; control_owner: ControlOwner }>(
@@ -1356,6 +1416,7 @@ export class PgInboxStore implements InboxStore {
       where.push(`(c.signalee_le is not null or exists (select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive))`);
     }
     if (opts.traitees === true) where.push('c.traitee_le is not null');
+    if (opts.enAttente === true) where.push('c.en_attente_le is not null');
     if (opts.repondues === true) where.push(CLIENT_A_REPONDU_SQL);
     const recherche = (opts.recherche ?? '').trim().slice(0, RECHERCHE_CONVERSATIONS_MAX);
     if (recherche !== '') {
@@ -1424,7 +1485,7 @@ export class PgInboxStore implements InboxStore {
       id: string; wa_id: string; profile_name: string | null; last_preview: string | null; last_message_at: Date; curseur: string;
       contact_id: string | null; control_owner: ControlOwner; unread: boolean; assigned_to: string | null; assigned_name: string | null;
       assigned_group: string | null; assigned_group_name: string | null;
-      signalee_main: boolean; traitee: boolean; urgente: boolean; a_traiter: boolean; signalee: boolean; archivee: boolean;
+      signalee_main: boolean; traitee: boolean; en_attente: boolean; urgente: boolean; a_traiter: boolean; signalee: boolean; archivee: boolean;
     }>(
       // curseur : le même instant que last_message_at, en texte à la microseconde (`ConversationSummary.curseur`).
       `select c.id, c.wa_id, c.contact_id, ct.profile_name, c.last_preview, c.last_message_at, c.control_owner,
@@ -1437,6 +1498,7 @@ export class PgInboxStore implements InboxStore {
               coalesce(u.name, u.email) as assigned_name,
               (c.signalee_le is not null) as signalee_main,
               (c.traitee_le is not null) as traitee,
+              (c.en_attente_le is not null) as en_attente,
               -- 🔴 urgente_le (migration 0216) est NOMMEE ici et dans le tri : la migration passe donc AVANT le
               -- deploiement, sans quoi cette liste rend 42703 et l Inbox entiere tombe a chaque rafraichissement.
               (c.urgente_le is not null) as urgente,
@@ -1471,6 +1533,7 @@ export class PgInboxStore implements InboxStore {
       assignedGroupName: r.assigned_group_name,
       signaleeMain: r.signalee_main === true,
       traitee: r.traitee === true,
+      enAttente: r.en_attente === true,
       urgente: r.urgente === true,
       aTraiter: r.a_traiter === true,
       signalee: r.signalee === true,
@@ -1582,7 +1645,7 @@ export class PgInboxStore implements InboxStore {
     const visible = visibiliteSql(portee, params);
     const lignes = lignesVisibles(portee);
     const res = await this.pool.query<{
-      tout: string; a_traiter: string; a_traiter_non_lues: string; urgentes: string; repondues: string; signalees: string; archivees: string; traitees: string; non_affectees: string;
+      tout: string; a_traiter: string; a_traiter_non_lues: string; urgentes: string; repondues: string; signalees: string; archivees: string; traitees: string; en_attente: string; non_affectees: string;
     }>(
       `select
          count(*) filter (where c.archived_at is null)::text as tout,
@@ -1594,6 +1657,7 @@ export class PgInboxStore implements InboxStore {
            select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive)))::text as signalees,
          count(*) filter (where c.archived_at is not null)::text as archivees,
          count(*) filter (where c.archived_at is null and c.traitee_le is not null)::text as traitees,
+         count(*) filter (where c.archived_at is null and c.en_attente_le is not null)::text as en_attente,
          count(*) filter (where c.archived_at is null and c.assigned_to is null and c.assigned_group is null)::text as non_affectees
          from conversations c
          left join contacts ct on ct.id = c.contact_id
@@ -1646,6 +1710,7 @@ export class PgInboxStore implements InboxStore {
       signalees: Number(r?.signalees ?? 0),
       archivees: Number(r?.archivees ?? 0),
       traitees: Number(r?.traitees ?? 0),
+      enAttente: Number(r?.en_attente ?? 0),
       nonAffectees: Number(r?.non_affectees ?? 0),
       voitNonAffectees: lignes.nonAffectees,
       // Le nom affichable, jamais vide : un membre sans nom se reconnaît à son e-mail.
@@ -1673,6 +1738,74 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
+   * Met une conversation « En attente » (0398 : l'équipe a répondu et attend le contact), ou l'en sort. Le geste complet,
+   * qui prend d'abord le fil, est `poserEnAttente` (`./en-attente.ts`) : la console et Claude passent par lui.
+   *
+   * 🔴 L'INVARIANT EST DANS LE `where` : poser exige que l'équipe tienne le fil AU MOMENT D'ÉCRIRE (`pas_a_l_equipe`
+   * sinon, et rien n'est écrit). Lu avant, un scénario qui prend le fil entre les deux laisserait la conversation « En
+   * attente » chez un robot, hors d'« À traiter », et la réponse du client partirait à ce robot.
+   *
+   * Poser retire « Traité » (les deux s'excluent) et la remise due à l'accusé de notre dernier envoi
+   * (`release_mba_apres_message`) : posée par la fin d'un scénario, elle rendrait le fil à l'agent de Meta dans la
+   * seconde. L'urgence, l'escalade et l'e-mail sans réponse ne bougent pas : la conversation revient telle quelle quand
+   * le contact écrit. Retirer relance le délai de reprise d'un fil resté des jours en attente. Reposer garde la date
+   * d'origine ; un état déjà atteint n'écrit aucun événement.
+   *
+   * `vuJusqua` (facultatif, ISO avec fuseau) : jusqu'où l'appelant a lu. Un message du contact arrivé depuis refuse la pose
+   * (`client_a_ecrit`, `refusEnAttenteSql`). Sans effet pour retirer.
+   */
+  async mettreEnAttente(
+    tenantId: string, conversationId: string, enAttente: boolean, par: AuteurDuChangement, vuJusqua?: string,
+  ): Promise<'fait' | 'inconnue' | 'pas_a_l_equipe' | RefusEnAttente> {
+    const auteur = colonnesAuteur(par);
+    const res = await this.pool.query<{ refus: RefusEnAttente | null; faite: boolean }>(
+      // « avant » verrouille la ligne : le refus rendu est celui de la version que l'écriture juge, pas d'un instantané.
+      `with avant as (
+         select a.id as avant_id, a.en_attente_le as avant_attente, a.traitee_le as avant_traitee, ${refusEnAttenteSql('a', '$6')} as refus
+           from conversations a where a.id = $1 and a.tenant_id = $2 for no key update
+       ),
+       maj as (
+         update conversations c set
+                en_attente_le = case when $3::boolean then coalesce(c.en_attente_le, now()) end,
+                traitee_le = case when $3::boolean then null else c.traitee_le end,
+                release_mba_apres_message = case when $3::boolean then null else c.release_mba_apres_message end,
+                control_changed_at = case when not $3::boolean and avant.avant_attente is not null then now() else c.control_changed_at end
+           from avant
+          where c.id = avant.avant_id
+            and (not $3::boolean or (c.control_owner = 'app_human' and ${refusEnAttenteSql('c', '$6')} is null))
+         returning c.id, avant.avant_attente, avant.avant_traitee
+       ),
+       evenement as (
+         insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, cause)
+         select $2, maj.id, e.type, ${acteurSql('$4', '$2')}, $5::text
+           from maj cross join lateral (values
+             (case when $3::boolean and maj.avant_traitee is not null then 'non_traitee' end),
+             (case when (maj.avant_attente is null) = $3::boolean then case when $3::boolean then 'mise_en_attente' else 'attente_levee' end end)
+           ) e (type)
+          where e.type is not null
+       )
+       select avant.refus, exists (select 1 from maj) as faite from avant`,
+      [conversationId, tenantId, enAttente, auteur.acteur, auteur.cause, vuJusqua ?? null],
+    );
+    const r = res.rows[0];
+    if (r === undefined) return 'inconnue';
+    return r.faite ? 'fait' : r.refus ?? 'pas_a_l_equipe';
+  }
+
+  /**
+   * Ce que `poserEnAttente` lit AVANT de prendre le fil chez Meta : l'adresse du contact, et le refus que l'écriture
+   * opposerait déjà. On ne retire pas un client à l'agent de Meta pour refuser ensuite. `null` : inconnue dans cet espace.
+   */
+  async avantMiseEnAttente(tenantId: string, conversationId: string, vuJusqua?: string): Promise<{ waId: string; refus: RefusEnAttente | null } | null> {
+    const res = await this.pool.query<{ wa_id: string; refus: RefusEnAttente | null }>(
+      `select c.wa_id, ${refusEnAttenteSql('c', '$3')} as refus from conversations c where c.id = $1 and c.tenant_id = $2`,
+      [conversationId, tenantId, vuJusqua ?? null],
+    );
+    const r = res.rows[0];
+    return r ? { waId: r.wa_id, refus: r.refus } : null;
+  }
+
+  /**
    * Le rangement « Archivé » ou « Traité », posé ou retiré, et son événement dans la même requête. Les deux
    * gestes clôturent aussi une escalade quand ils se posent : « Traité », l'opérateur a jugé qu'il n'y avait rien
    * à répondre ; « Archivé », sinon le fil quitte la liste sans que rien ne le rende jamais à l'agent (le balayage
@@ -1683,6 +1816,8 @@ export class PgInboxStore implements InboxStore {
    * réécrit, pour une raison périmée. Dans la MÊME instruction, avec son événement `urgence_levee` (même acteur, même
    * cause que le geste) seulement si l'urgence était posée : les deux événements sortent d'un seul `insert`, celui du
    * geste écrit en dernier pour que la frise, du plus récent au plus ancien, le montre au-dessus.
+   *
+   * De même ils lèvent « En attente » (0398, `attente_levee`) : on n'attend plus rien d'une conversation traitée ou rangée.
    *
    * Idempotent pour l'appelant (rendre `true` sur une conversation déjà rangée), mais pas pour le journal :
    * l'événement ne s'écrit que si la colonne passe de nulle à posée, ou l'inverse. `colonne` ne vient jamais
@@ -1714,17 +1849,19 @@ export class PgInboxStore implements InboxStore {
                 urgente_le = case when $3::boolean then null else c.urgente_le end,
                 urgente_par = case when $3::boolean then null else c.urgente_par end,
                 email_a_traiter_le = case when $3::boolean then null else c.email_a_traiter_le end,
+                en_attente_le = case when $3::boolean then null else c.en_attente_le end,
                 escaladee_le = case when $3::boolean then null else c.escaladee_le end${relance}
-           from (select id as avant_id, ${colonne} as avant_valeur, urgente_le as avant_urgente
+           from (select id as avant_id, ${colonne} as avant_valeur, urgente_le as avant_urgente, en_attente_le as avant_attente
                    from conversations where id = $1 and tenant_id = $2 for no key update) avant
           where c.id = avant.avant_id
-         returning c.id, avant.avant_valeur, avant.avant_urgente
+         returning c.id, avant.avant_valeur, avant.avant_urgente, avant.avant_attente
        ),
        evenement as (
          insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, cause)
          select $2, maj.id, e.type, ${acteurSql('$4', '$2')}, $5::text
            from maj cross join lateral (values
              (case when $3::boolean and maj.avant_urgente is not null then 'urgence_levee' end),
+             (case when $3::boolean and maj.avant_attente is not null then 'attente_levee' end),
              (case when (maj.avant_valeur is null) = $3::boolean then case when $3::boolean then $6::text else $7::text end end)
            ) e (type)
           where e.type is not null

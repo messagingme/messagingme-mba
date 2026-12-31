@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { estDemandeArret, estUnStop, SOURCE_STOP_WHATSAPP } from '../src/crm/consentement';
-import { processInbound, type DepsEntrants, type InboxStore, type InboundMessage } from '../src/webhooks/inbound';
+import { AUCUNE_REOUVERTURE, processInbound, type DepsEntrants, type InboxStore, type InboundMessage } from '../src/webhooks/inbound';
 import { aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 
 /**
@@ -41,7 +41,7 @@ function harnais(over: { contactExiste?: boolean } = {}) {
   const optOuts: Array<{ tenant: string; waId: string }> = [];
   const messagesDuStop: string[] = [];
   const store: InboxStore = {
-    recordInbound: async () => { gestes.push('inbox'); return { rouverte: false }; },
+    recordInbound: async () => { gestes.push('inbox'); return { rouverte: false, attenteLevee: false }; },
   };
   const upsert = async (): Promise<'created'> => { gestes.push('upsert'); return 'created'; };
   const optOut = async (tenant: string, waId: string, messageId: string): Promise<string | null> => {
@@ -141,12 +141,12 @@ describe('WhatsApp entrant : STOP désabonne, comme en RCS', () => {
     // webhook, donc aussi les statuts de livraison déjà traités.
     const gestes: string[] = [];
     const store: InboxStore = {
-      recordInbound: async () => { gestes.push('inbox'); return { rouverte: false }; },
+      recordInbound: async () => { gestes.push('inbox'); return { rouverte: false, attenteLevee: false }; },
     };
     await expect(processInbound(
       await entrantsDe(payload([texte('STOP')])), store,
       { upsertContact: async () => 'created', optOut: async () => { throw new Error('pooler injoignable'); }, detenteur: aucuneCorrectionDuDetenteur },
-    )).resolves.toEqual(new Set());
+    )).resolves.toEqual(AUCUNE_REOUVERTURE);
     expect(gestes).toEqual(['inbox']);
   });
 
@@ -173,7 +173,7 @@ describe('le message entrant reste intact', () => {
   it('un STOP est bien enregistré en inbox : l’opérateur doit VOIR le refus', async () => {
     const vus: InboundMessage[] = [];
     const store: InboxStore = {
-      recordInbound: async (_t, m) => { vus.push(m); return { rouverte: false }; },
+      recordInbound: async (_t, m) => { vus.push(m); return { rouverte: false, attenteLevee: false }; },
     };
     await processInbound(await entrantsDe(payload([texte('STOP')])), store, { optOut: async () => 'c1', detenteur: aucuneCorrectionDuDetenteur });
     expect(vus).toHaveLength(1);

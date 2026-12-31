@@ -264,7 +264,7 @@ function job(espacesPleins: EspacesPleins, refusEnPanne = 0) {
     store: { insertEvent: async (e) => { vus.push(`journal:${e.dedupKey}`); return true; } },
     inbox: {
       phoneNumberTenant: async (pn) => { lectures.push(pn); return 't1'; },
-      recordInbound: async (_t, m) => { vus.push(`message:${m.messageId}`); return { rouverte: false }; },
+      recordInbound: async (_t, m) => { vus.push(`message:${m.messageId}`); return { rouverte: false, attenteLevee: false }; },
     },
     numerosDelies: aucunNumeroDelie,
     espacesPleins,

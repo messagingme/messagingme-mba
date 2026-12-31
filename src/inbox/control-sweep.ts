@@ -25,7 +25,7 @@ export interface ControlSweepDeps {
     listHeldControl(
       limit?: number,
       ageScenarioMs?: number,
-    ): Promise<Array<{ tenantId: string; waId: string; owner: ControlOwner; changedAt: Date | null; lastMessageAt: Date | null; escaladee: boolean }>>;
+    ): Promise<Array<{ tenantId: string; waId: string; owner: ControlOwner; changedAt: Date | null; lastMessageAt: Date | null; escaladee: boolean; enAttente: boolean }>>;
   };
   /**
    * Délai d'inactivité par détenteur, en ms : le défaut du serveur pour les clients qui n'ont rien réglé. 0 ou
@@ -85,9 +85,10 @@ export async function runControlSweep(deps: ControlSweepDeps): Promise<number> {
     const reglageClient = c.owner === 'app_human' ? parTenant.get(c.tenantId) : undefined;
     const ms = reglageClient ?? deps.timeouts[c.owner];
     // La règle partagée avec la remise « personne ne suit » (`./delai-reprise.ts`) : une escalade sans réponse ne
-    // revient pas à l'agent (le client attend un humain), un délai absent ou nul garde la main, et un fil non daté
+    // revient pas à l'agent (le client attend un humain), une conversation « En attente » non plus, un délai absent ou nul garde la main, et un fil non daté
     // est éligible.
-    if (!repriseDue({ owner: c.owner, depuisMs: c.changedAt === null ? null : now() - c.changedAt.getTime(), escaladee: c.escaladee }, ms)) continue;
+    const depuisMs = c.changedAt === null ? null : now() - c.changedAt.getTime();
+    if (!repriseDue({ owner: c.owner, depuisMs, escaladee: c.escaladee, enAttente: c.enAttente }, ms)) continue;
     // Destination : l'agent de Meta s'il est le répondeur de ce client (jamais pour un visiteur du site, à qui il ne
     // parle pas), le scénario sinon (`app_workflow` rend aussi la main, puisqu'un parcours reprend le fil pour de vrai).
     // On ne passe pas la main sur une fenêtre fermée : l'agent ne prendrait rien et personne ne répondrait. On saute, sans replier sur `app_workflow` que « À traiter »

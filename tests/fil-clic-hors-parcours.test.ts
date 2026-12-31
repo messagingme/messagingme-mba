@@ -17,7 +17,7 @@ const CLIC = 'wamid.clic';
 /** Le fil est aux robots, et un parcours d'événement le tient. */
 const tenu = { conversations: { [W]: { owner: 'app_workflow' as const } }, enAttente: true };
 /** L'entrée réelle d'un message ordinaire : il ne rouvre rien, Meta ne l'avait pas encore livré. */
-const ORDINAIRE = { rouverte: false, redelivre: false };
+const ORDINAIRE = { rouverte: false, attenteLevee: false, redelivre: false };
 
 describe('le clic qu’un parcours d’événement rend (décision 34)', () => {
   it('🔴 sans la marque, un parcours qui tient le fil garde le message : aucun robot ne part (la règle unique d’avant)', async () => {
@@ -71,7 +71,7 @@ describe('le clic qu’un parcours d’événement rend (décision 34)', () => {
   it('🔴 l’entrée réelle : le message rouvre une conversation « Traité » que l’équipe tient encore : la demande se rouvre', async () => {
     // Relecture de 5b : la remise hors parcours passait `rouverte: false`, et la demande ne s'ouvrait pas.
     const b = bancDuFil({ conversations: { [W]: { owner: 'app_human' as const, changedAt: new Date(), escaladeeLe: null } }, enAttente: true, mode: 'agent', repondeurAgentId: 'ag-1' });
-    expect(await b.fil.remettreLeClicHorsParcours(T, W, CLIC, { rouverte: true, redelivre: false })).toBe('confie');
+    expect(await b.fil.remettreLeClicHorsParcours(T, W, CLIC, { rouverte: true, attenteLevee: false, redelivre: false })).toBe('confie');
     expect(b.demandes).toEqual([{ waId: W, cause: CAUSE_REOUVERTURE }]);
     expect([b.demarrages, b.appels]).toEqual([[], []]);
   });
@@ -79,7 +79,7 @@ describe('le clic qu’un parcours d’événement rend (décision 34)', () => {
   it('🔴 l’entrée réelle : un message que Meta redélivre ne relance pas le robot (sa réponse et son coût doublés)', async () => {
     for (const o of [{ mode: 'agent' as const, repondeurAgentId: 'ag-1' }, { mode: 'scenario' as const, repondeurWorkflowId: 'wf-rep' }]) {
       const b = bancDuFil({ ...tenu, ...o });
-      expect(await b.fil.remettreLeClicHorsParcours(T, W, CLIC, { rouverte: false, redelivre: true }), o.mode).toBe('confie');
+      expect(await b.fil.remettreLeClicHorsParcours(T, W, CLIC, { rouverte: false, attenteLevee: false, redelivre: true }), o.mode).toBe('confie');
       expect([b.demarrages, b.lancementsScenario, b.appels], o.mode).toEqual([[], [], []]);
     }
   });

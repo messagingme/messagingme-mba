@@ -196,7 +196,7 @@ function banc(o: {
 function inbox() {
   const trace: string[] = [];
   const store: InboxStore = {
-    recordInbound: async (t, m) => { trace.push(`record:${t}:${m.messageId}`); return { rouverte: m.messageId.endsWith('rouverte') }; },
+    recordInbound: async (t, m) => { trace.push(`record:${t}:${m.messageId}`); return { rouverte: m.messageId.endsWith('rouverte'), attenteLevee: false }; },
   };
   const deps = {
     upsertContact: async (t: string, m: InboundMessage) => { trace.push(`upsert:${t}:${m.waId}`); return 'updated' as const; },
@@ -223,7 +223,7 @@ async function traiter(payload: unknown, widget?: ArriveeParWidget, espace: stri
         return pris;
       }
     : undefined;
-  const rouvertes = await processInbound(await entrantsDe(payload, espace), i.store, { ...i.deps, ...(capte ? { widget: capte } : {}) });
+  const { rouvertes } = await processInbound(await entrantsDe(payload, espace), i.store, { ...i.deps, ...(capte ? { widget: capte } : {}) });
   return { trace: i.trace, rouvertes, prisParUnWidget };
 }
 
@@ -262,7 +262,7 @@ describe('🔴 non-régression : un message SANS phrase de widget ne change RIEN
       const remises: string[] = [];
       await handleWebhookJob(lot([texte('wamid.1', 'Bonjour, une question sur ma commande'), texte('wamid.2', 'et la livraison ?')]), {
         store: { insertEvent: async () => true },
-        inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false }) },
+        inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false, attenteLevee: false }) },
         arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
         numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur,
         listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
@@ -605,7 +605,7 @@ describe('🔴 le message pris par un widget n’est donné à personne d’autr
     const remises: string[] = [];
     await handleWebhookJob(lot([texte('wamid.w', PHRASE, '33611'), texte('wamid.o', 'bonjour', '33622')]), {
       store: { insertEvent: async () => true },
-      inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false }) },
+      inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false, attenteLevee: false }) },
       arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur,
       listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,

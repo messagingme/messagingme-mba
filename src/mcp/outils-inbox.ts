@@ -1,7 +1,7 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import { LANGUES, estLangue } from '../../web/lib/partage/langues';
 import type { AnnotationsMcp, OutilMcp } from './outils';
-import { BlocsMcp, RefusOutil, booleen, texteObligatoire, valeurOuRefus } from './saisie';
+import { BlocsMcp, RefusOutil, booleen, dateAvecFuseau, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
@@ -9,6 +9,8 @@ import { transcrireVocal, type InboxDep, type InboxRouteDeps } from '../http/inb
 import { MAX_REPRISE_S, reglerReprise, type ReglagesDep } from '../http/settings';
 import { estUuid } from '../http/scope';
 import { parCause } from '../inbox/evenements';
+import { poserEnAttente } from '../inbox/en-attente';
+import type { RefusEnAttente } from '../inbox/store.pg';
 import { MediaExpire, MIMES_AFFICHABLES, typeNu } from '../inbox/media-entrant';
 import { signatureImage } from '../agent/setup/piece-jointe';
 import { MediaTropGros } from '../meta/media';
@@ -22,7 +24,7 @@ import { adresseEcran, ECRANS, LISTES } from './ecran';
  * L'INBOX DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 2a, plan
  * `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`). 🔴 Aucune logique propre : les marques d'une
  * conversation sont les MÊMES écritures que ses boutons (`archiverConversation`, `signalerConversation`, `marquerUrgente`,
- * `marquerTraitee`, `marquerLue`), signées de qui les demande ; la transcription est celle du bouton (`transcrireVocal`,
+ * `marquerTraitee`, `poserEnAttente`, `marquerLue`), signées de qui les demande ; la transcription est celle du bouton (`transcrireVocal`,
  * payée sur le crédit IA, idempotente) ; les réglages de prise et de reprise passent par les MÊMES écritures que l'écran
  * (`setAgentsPeuventPrendre`, `reglerReprise`). Les compteurs de la console, en cache court par copie de l'API, suivent au
  * renouvellement suivant, comme entre deux copies. 🔴 Effacer les messages d'une conversation (livraison 2b) part sur le
@@ -33,7 +35,7 @@ import { adresseEcran, ECRANS, LISTES } from './ecran';
  */
 export interface DepsInboxMcp {
   /** Les marques d'une conversation : le MÊME dépôt que les boutons (`PgInboxStore`, passé entier). */
-  marquesConversation: Pick<InboxDep, 'archiverConversation' | 'signalerConversation' | 'marquerUrgente' | 'marquerTraitee'>;
+  marquesConversation: Pick<InboxDep, 'archiverConversation' | 'signalerConversation' | 'marquerUrgente' | 'marquerTraitee' | 'mettreEnAttente' | 'avantMiseEnAttente'>;
   /** La conversation ouverte comme l'Inbox l'ouvre, dans l'espace : la marquer lue, transcrire un vocal. */
   ouvrirConversation: InboxRouteDeps['ouvrirConversation'];
   /** Les réglages de la prise et de la reprise : le MÊME magasin que l'écran (`PgSettingsStore`, passé entier). */
@@ -56,6 +58,15 @@ export const TAILLE_MAX_IMAGE_MCP = 750_000;
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
 const CONVERSATION = { type: 'string' as const, minLength: 1, maxLength: 100, description: 'The conversation id (list_conversations).' };
 const INCONNUE = 'conversation inconnue dans cet espace';
+/** Pourquoi `pending: true` est refusé, dit à Claude : ce qu'il doit faire ensuite. */
+const REFUS_PENDING: Record<'prise_refusee' | RefusEnAttente, readonly [string, 'unavailable' | 'conflict']> = {
+  prise_refusee: ['la conversation n’a pas pu être mise en attente : un robot la tient encore et peut répondre au contact. '
+    + 'Réessayez dans un instant.', 'unavailable'],
+  archivee: ['cette conversation est archivée, et archiver lève « En attente » : ajoutez archived: false pour la sortir des '
+    + 'archives en même temps.', 'conflict'],
+  client_a_ecrit: ['le contact a écrit depuis seen_until : relisez la conversation (get_messages) avant de la mettre en '
+    + 'attente.', 'conflict'],
+};
 
 /**
  * LES RÈGLES DES GROUPES POUR CLAUDE (lots 3 et 4) : les six règles de l'espace sous des noms anglais, et leurs valeurs de
@@ -109,10 +120,14 @@ export const OUTILS_INBOX: OutilMcp[] = [
     description: 'Marks a conversation as the buttons of the conversation screen do: archived (out of the active lists, or '
       + 'back), flagged (for a teammate to look at), urgent (first in the conversations to handle), done (handled; false '
       + 'takes the mark off and the conversation goes back where its last message ranks it; the next message of the '
-      + 'contact reopens it anyway), and read: true (its unread badge goes out; there is no unread back). Done and archived '
-      + 'take the urgency off, so urgent: true cannot come with them. Only the fields provided change, what is omitted is '
+      + 'contact reopens it anyway), pending (the team answered and waits for the contact: the conversation leaves the ones '
+      + 'to handle, no bot answers in it, and the next message of the contact brings it back to the team; setting it takes the '
+      + 'conversation over for the team first; with it, seen_until tells up to when you read the conversation, and the call is '
+      + 'refused if the contact wrote since), and read: true (its unread badge goes out; there is no unread back). Done and '
+      + 'archived take the urgency and pending off, so neither urgent: true nor pending: true can come with them; '
+      + 'an archived conversation cannot be pending, add archived: false. Only the fields provided change, what is omitted is '
       + 'not touched. Returns the marks set.',
-    annotations: ecriture('Update a conversation', true, false),
+    annotations: ecriture('Update a conversation', true, true),
     entree: {
       type: 'object',
       properties: {
@@ -121,6 +136,11 @@ export const OUTILS_INBOX: OutilMcp[] = [
         flagged: { type: 'boolean', description: 'true flags, false removes the flag.' },
         urgent: { type: 'boolean', description: 'true marks urgent, false removes the urgency.' },
         done: { type: 'boolean', description: 'true marks it handled, false takes the mark off.' },
+        pending: { type: 'boolean', description: 'true: the team waits for the contact; false takes the mark off.' },
+        seen_until: {
+          type: 'string', format: 'date-time',
+          description: 'With pending: true. The last_message_at of the conversation when you read it (list_conversations), or the time of the last message read, ISO 8601 with its time zone.',
+        },
         read: { type: 'boolean', enum: [true], description: 'true marks it read.' },
       },
       required: ['conversation_id'],
@@ -133,15 +153,24 @@ export const OUTILS_INBOX: OutilMcp[] = [
       const flagged = booleen(args, 'flagged');
       const urgent = booleen(args, 'urgent');
       const done = booleen(args, 'done');
+      const pending = booleen(args, 'pending');
+      const vuJusqua = dateAvecFuseau(args, 'seen_until');
       const read = booleen(args, 'read');
       if (read === false) throw new RefusOutil('read : true seulement (une conversation ne redevient pas non lue)', 'invalid_args');
-      if (archived === undefined && flagged === undefined && urgent === undefined && done === undefined && read === undefined) {
-        throw new RefusOutil('rien à changer : archived, flagged, urgent, done ou read', 'invalid_args');
+      if (archived === undefined && flagged === undefined && urgent === undefined && done === undefined
+        && pending === undefined && read === undefined) {
+        throw new RefusOutil('rien à changer : archived, flagged, urgent, done, pending ou read', 'invalid_args');
       }
       // Traité et Archivé lèvent l'urgence (`basculerRangement`) : la poser avec eux la lèverait aussitôt, ou la laisserait
       // sur une conversation rangée, qui remonterait en tête au prochain message pour une raison périmée (décision 0216).
       if (urgent === true && (done === true || archived === true)) {
         throw new RefusOutil('urgent : Traité et Archivé lèvent l’urgence, elle ne se pose pas avec eux', 'invalid_args');
+      }
+      if (vuJusqua !== undefined && pending !== true) {
+        throw new RefusOutil('seen_until : seulement avec pending: true', 'invalid_args');
+      }
+      if (pending === true && (done === true || archived === true)) {
+        throw new RefusOutil('pending : Traité et Archivé lèvent « En attente », elle ne se pose pas avec eux', 'invalid_args');
       }
       // `estUuid` avant la base, comme les routes : un identifiant mal formé ferait lever Postgres.
       if (!estUuid(id)) throw new RefusOutil(INCONNUE, 'not_found');
@@ -151,7 +180,16 @@ export const OUTILS_INBOX: OutilMcp[] = [
       const ecrire = async (ok: Promise<boolean>): Promise<void> => {
         if (!(await ok)) throw new RefusOutil(INCONNUE, 'not_found');
       };
-      if (archived !== undefined) await ecrire(m.archiverConversation(tenantId, id, archived, par));
+      // Avant `pending`, qu'une conversation archivée refuse.
+      if (archived === false) await ecrire(m.archiverConversation(tenantId, id, false, par));
+      // Puis `pending`, la seule marque qui peut être refusée : les suivantes ne sont alors pas écrites.
+      if (pending === true) {
+        const issue = await poserEnAttente({ conversations: m, fil: deps.fil }, tenantId, id, par, vuJusqua?.toISOString());
+        if (issue === 'inconnue') throw new RefusOutil(INCONNUE, 'not_found');
+        if (issue !== 'fait') throw new RefusOutil(...REFUS_PENDING[issue]);
+      }
+      if (pending === false) await ecrire(m.mettreEnAttente(tenantId, id, false, par).then((i) => i !== 'inconnue'));
+      if (archived === true) await ecrire(m.archiverConversation(tenantId, id, true, par));
       if (flagged !== undefined) await ecrire(m.signalerConversation(tenantId, id, flagged, par));
       if (urgent !== undefined) await ecrire(m.marquerUrgente(tenantId, id, urgent, par));
       if (done !== undefined) await ecrire(m.marquerTraitee(tenantId, id, done, par));
@@ -163,7 +201,8 @@ export const OUTILS_INBOX: OutilMcp[] = [
       return {
         conversation_id: id,
         ...(archived === undefined ? {} : { archived }), ...(flagged === undefined ? {} : { flagged }),
-        ...(urgent === undefined ? {} : { urgent }), ...(done === undefined ? {} : { done }), ...(read === true ? { read } : {}),
+        ...(urgent === undefined ? {} : { urgent }), ...(done === undefined ? {} : { done }),
+        ...(pending === undefined ? {} : { pending }), ...(read === true ? { read } : {}),
       };
     },
   },

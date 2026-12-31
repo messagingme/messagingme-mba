@@ -37,7 +37,7 @@ function monter(o: { cible?: CibleConversation; regles?: Partial<ReglesAffectati
     ...inboxDepInerte,
     listConversations: async () => [
       { id: CONV, waId: '33611', profileName: 'Julie', lastPreview: 'Oui', lastMessageAt: '2026-12-02T00:00:00.000Z', controlOwner: 'app_human',
-        unread: false, assignedTo: o.cible?.assignedTo ?? null, assignedToName: null, assignedGroup: o.cible?.assignedGroup ?? null, assignedGroupName: null },
+        unread: false, assignedTo: o.cible?.assignedTo ?? null, assignedToName: null, assignedGroup: o.cible?.assignedGroup ?? null, assignedGroupName: null, enAttente: false },
     ],
     getConversationContext: async () => ({ waId: '33611', windowOpen: true, lastInboundAt: '2026-12-02T00:00:00.000Z' }),
     getMessages: async () => [],

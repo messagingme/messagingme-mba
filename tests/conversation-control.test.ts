@@ -133,7 +133,7 @@ function sweepDeps(
     lu,
     deps: {
       inbox: {
-        listHeldControl: async () => { lu.push(new Date(T0)); return stale.map((c) => ({ escaladee: false, ...c, lastMessageAt: new Date(T0 - 1 * H) })); },
+        listHeldControl: async () => { lu.push(new Date(T0)); return stale.map((c) => ({ escaladee: false, enAttente: false, ...c, lastMessageAt: new Date(T0 - 1 * H) })); },
       },
       fil: filQuiEcrit(async (_t, waId) => { rendues.push(waId); return true; }),
       timeouts,
@@ -200,7 +200,7 @@ describe('garde-fou d’inactivité', () => {
     // ne doit pas prétendre avoir rendu la conversation.
     const deps: ControlSweepDeps = {
       inbox: {
-        listHeldControl: async () => [{ tenantId: 't1', waId: 'x', owner: 'app_human', changedAt: ago(5 * H), lastMessageAt: ago(1 * H), escaladee: false }],
+        listHeldControl: async () => [{ tenantId: 't1', waId: 'x', owner: 'app_human', changedAt: ago(5 * H), lastMessageAt: ago(1 * H), escaladee: false, enAttente: false }],
       },
       fil: filQuiEcrit(async () => false),
       timeouts: { app_human: 2 * H },
@@ -226,7 +226,7 @@ describe('durée du gel réglable PAR CLIENT', () => {
         inbox: {
           // Un dernier message RECENT : ces tests ne portent pas sur la fenetre de Meta, et aucun de leurs
           // clients n a l agent pour repondeur (pas de modesParTenant), donc la garde de fenetre ne s y applique pas.
-          listHeldControl: async () => stale.map((c) => ({ escaladee: false, ...c, lastMessageAt: new Date(T0 - 1 * H) })),
+          listHeldControl: async () => stale.map((c) => ({ escaladee: false, enAttente: false, ...c, lastMessageAt: new Date(T0 - 1 * H) })),
         },
         fil: filQuiEcrit(async (_t, waId) => { rendues.push(waId); return true; }),
         reglages: {
@@ -317,7 +317,7 @@ describe('reprise après un gel humain : une seule règle, sans exception', () =
     const rendues: string[] = [];
     const deps: ControlSweepDeps = {
       inbox: {
-        listHeldControl: async () => held.map((c) => ({ escaladee: false, ...c, lastMessageAt: new Date(T0 - 1 * H) })),
+        listHeldControl: async () => held.map((c) => ({ escaladee: false, enAttente: false, ...c, lastMessageAt: new Date(T0 - 1 * H) })),
       },
       fil: filQuiEcrit(async (_t, waId) => { rendues.push(waId); return true; }),
       reglages: {
@@ -371,7 +371,7 @@ describe('balayage : le drapeau d’escalade périmé part avec le fil qu’on d
     const { deps } = sweepDeps([{ tenantId: 't1', waId: 'x', owner: 'app_human', changedAt: ago(100 * H), escaladee: false }], { app_human: 2 * H });
     await runControlSweep({ ...deps, fil: filQuiEcrit(async (_t, _w, _o, o) => { opts.push(o); return true; }) });
     // `saufParcours` : la règle unique rejouée à l'écriture (2026-11-19) ; elle ne joue que sur un fil `app_workflow`.
-    expect(opts).toEqual([{ par: { cause: 'automatique : délai de reprise écoulé' }, only: ['app_human'], effacerEscalade: true, saufParcours: true }]);
+    expect(opts).toEqual([{ par: { cause: 'automatique : délai de reprise écoulé' }, only: ['app_human'], effacerEscalade: true, saufParcours: true, saufEnAttente: true }]);
   });
 });
 

@@ -67,7 +67,7 @@ function banc(sur: Partial<Monde> = {}) {
       refuses: async (_t, ids) => (monde.plein ? { waIds: new Set(ids), limite: 1, cause: 'plein' } : null),
       prevenir: async () => { journal.push('équipe prévenue'); },
     },
-    inbox: { recordInbound: async (_t, m, canal) => { ecrits.push(m); journal.push(`écrit ${m.type} ${m.body}${canal ? ` (${canal})` : ''}`); return { rouverte: false }; } },
+    inbox: { recordInbound: async (_t, m, canal) => { ecrits.push(m); journal.push(`écrit ${m.type} ${m.body}${canal ? ` (${canal})` : ''}`); return { rouverte: false, attenteLevee: false }; } },
     entrants: {
       upsertContact: async () => { const r = monde.connu ? 'updated' as const : 'created' as const; monde.connu = true; journal.push(`fiche ${r}`); return r; },
       optOut: async () => { journal.push('🔴 désabonné'); return null; },

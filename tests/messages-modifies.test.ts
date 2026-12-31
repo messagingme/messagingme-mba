@@ -49,7 +49,7 @@ describe('ce que la réception garde', () => {
     const partis: string[] = [];
     const recevoir = (m: unknown) => handleWebhookJob(payload([m]), {
       store: { insertEvent: async () => true },
-      inbox: { phoneNumberTenant: async () => 't1', recordInbound: async () => ({ rouverte: false }) },
+      inbox: { phoneNumberTenant: async () => 't1', recordInbound: async () => ({ rouverte: false, attenteLevee: false }) },
       arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: async () => null, detenteur: aucuneCorrectionDuDetenteur,
       listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,

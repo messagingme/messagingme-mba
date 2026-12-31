@@ -393,6 +393,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /conversations/:conversationId/ne-plus-urgent': outil('update_conversation'),
   'POST /conversations/:conversationId/traiter': outil('update_conversation'),
   'POST /conversations/:conversationId/ne-plus-traiter': outil('update_conversation'),
+  'POST /conversations/:conversationId/mettre-en-attente': outil('update_conversation'),
+  'POST /conversations/:conversationId/ne-plus-attendre': outil('update_conversation'),
   'POST /contacts/:contactId/conversation': ecran('ouvrir le fil d’un contact depuis sa fiche ; un envoi crée le fil de lui-même'),
   'POST /conversations/:conversationId/prendre': outil('control_conversation'),
   'GET /conversations/:conversationId/messages/:messageId/media': outil('get_message_media'),

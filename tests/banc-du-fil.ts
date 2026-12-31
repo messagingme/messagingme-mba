@@ -26,6 +26,8 @@ export interface EtatDuFil {
   owner: ControlOwner;
   /** `escaladee_le` : `null` = aucune escalade. */
   escaladeeLe: Date | null;
+  /** `en_attente_le` posé (0398). Défaut : non. */
+  enAttente: boolean;
   /** `is_test`. */
   test: boolean;
   /** `release_mba_apres_message`. */
@@ -51,13 +53,14 @@ export const SEMAINE_TYPE: BusinessHours = { 0: JOUR_FERME, 1: JOUR_OUVERT, 2: J
 
 /**
  * Le dépôt en mémoire, fidèle au `update` gardé de `PgInboxStore.setControlOwner` : update seul (jamais de
- * création), aucune écriture si le détenteur est déjà celui visé, `only` et `saufEscalade` dans le `where`,
+ * création), aucune écriture si le détenteur est déjà celui visé, `only`, `saufEscalade` et `saufEnAttente` dans le `where`,
+ * « En attente » levé par toute bascule hors de l'équipe,
  * `effacerEscalade` et `escalade` n'agissant que si l'écriture a lieu.
  */
 export function depotEnMemoire(initial: Record<string, Partial<EtatDuFil>> = {}) {
   const lignes = new Map<string, EtatDuFil>();
   for (const [waId, e] of Object.entries(initial)) {
-    lignes.set(waId, { owner: 'app_workflow', escaladeeLe: null, test: false, marque: null, enVol: null, changedAt: new Date(), ...e });
+    lignes.set(waId, { owner: 'app_workflow', escaladeeLe: null, enAttente: false, test: false, marque: null, enVol: null, changedAt: new Date(), ...e });
   }
   const ecritures: Array<{ waId: string; owner: ControlOwner; opts: EcritureDuFil | undefined }> = [];
   /** Les demandes ouvertes sans bascule (`ouvrirUneDemande`), par `waId`, avec leur cause. */
@@ -75,9 +78,11 @@ export function depotEnMemoire(initial: Record<string, Partial<EtatDuFil>> = {})
       if (opts?.only && !opts.only.includes(l.owner)) return false;
       if (opts?.saufEscalade && l.escaladeeLe !== null
         && !(opts.messageEnvoyeLe !== undefined && opts.messageEnvoyeLe > l.escaladeeLe)) return false;
+      if (opts?.saufEnAttente && l.enAttente) return false;
       ecritures.push({ waId, owner, opts });
       l.owner = owner;
       l.changedAt = new Date();
+      if (owner !== 'app_human') l.enAttente = false;
       if (opts?.effacerEscalade) l.escaladeeLe = null;
       else if (opts?.escalade && owner === 'app_human') l.escaladeeLe = new Date();
       return true;
@@ -98,18 +103,20 @@ export function depotEnMemoire(initial: Record<string, Partial<EtatDuFil>> = {})
     // Rend `true` quand la passation est neuve, comme le dépôt : fil qui n'était pas à l'équipe, ou escalade pas posée.
     marquerEscalade: async (_t, waId) => {
       const l = lignes.get(waId);
+      // Comme le dépôt : sur une conversation « En attente », c'est l'écho de notre prise.
+      if (l?.enAttente) return false;
       if (l) {
         const neuve = l.owner !== 'app_human' || l.escaladeeLe === null;
         l.owner = 'app_human'; l.escaladeeLe = new Date(); l.changedAt = new Date();
         return neuve;
       }
-      lignes.set(waId, { owner: 'app_human', escaladeeLe: new Date(), test: false, marque: null, enVol: null, changedAt: new Date() });
+      lignes.set(waId, { owner: 'app_human', escaladeeLe: new Date(), enAttente: false, test: false, marque: null, enVol: null, changedAt: new Date() });
       return true;
     },
     etatDuFil: async (_t, waId) => {
       const l = lignes.get(waId);
-      if (!l) return { owner: 'app_workflow', depuisMs: null, escaladee: false };
-      return { owner: l.owner, depuisMs: l.changedAt === null ? null : Date.now() - l.changedAt.getTime(), escaladee: l.escaladeeLe !== null };
+      if (!l) return { owner: 'app_workflow', depuisMs: null, escaladee: false, enAttente: false };
+      return { owner: l.owner, depuisMs: l.changedAt === null ? null : Date.now() - l.changedAt.getTime(), escaladee: l.escaladeeLe !== null, enAttente: l.enAttente };
     },
     // Fidèle au `where control_owner = 'app_human'` de `PgInboxStore.ouvrirUneDemande`.
     // Et, comme lui, elle pose l'escalade (une escalade déjà ouverte garde sa date).

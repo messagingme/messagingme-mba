@@ -107,7 +107,7 @@ describe('les autres gestes, l’agent de Meta étant le répondeur', () => {
     const b = bancDuFil({ mode: 'mba', conversations: { [W]: { owner: 'app_human' }, [V]: { owner: 'app_human' } } });
     const ilYAUneHeure = new Date(Date.now() - 3600_000);
     const rendues = await runControlSweep({
-      inbox: { listHeldControl: async () => [W, V].map((waId) => ({ tenantId: T, waId, owner: 'app_human' as const, changedAt: ilYAUneHeure, lastMessageAt: ilYAUneHeure, escaladee: false })) },
+      inbox: { listHeldControl: async () => [W, V].map((waId) => ({ tenantId: T, waId, owner: 'app_human' as const, changedAt: ilYAUneHeure, lastMessageAt: ilYAUneHeure, escaladee: false, enAttente: false })) },
       timeouts: { app_human: 60_000 },
       reglages: { modesParTenant: async () => new Map([[T, 'mba' as const]]) },
       fil: b.fil,

@@ -551,7 +551,7 @@ const MOTIF_AFFECTEE = '^(aucune|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
  * la loupe est refusée au-delà de la borne que le magasin couperait, jamais coupée en silence. Un dossier à `null` est
  * absent, comme les autres arguments de la liste (`booleen` le refuserait, relecture de la 8b).
  */
-function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'repondues' | 'signalees' | 'archivees' | 'traitees' | 'affectee' | 'groupe' | 'recherche'> {
+function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'repondues' | 'signalees' | 'archivees' | 'traitees' | 'enAttente' | 'affectee' | 'groupe' | 'recherche'> {
   const oui = (cle: string): boolean => args[cle] !== null && booleen(args, cle) === true;
   const affectee = args.assigned_to;
   if (affectee !== undefined && affectee !== null && affectee !== 'aucune' && !estUuid(affectee)) {
@@ -573,6 +573,7 @@ function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversation
     ...(oui('flagged') ? { signalees: true } : {}),
     ...(oui('archived') ? { archivees: true } : {}),
     ...(oui('done') ? { traitees: true } : {}),
+    ...(oui('pending') ? { enAttente: true } : {}),
     ...(typeof affectee === 'string' ? { affectee } : {}),
     ...(typeof q === 'string' && q.trim() !== '' ? { recherche: q } : {}),
   };
@@ -803,10 +804,10 @@ export const OUTILS: OutilMcp[] = [
      */
     description:
       'Lists the workspace\'s WhatsApp conversations, most recently active first. `a_traiter` keeps only those the '
-      + 'scenario no longer handles and that await a human reply (a conversation an operator marked "Done" leaves '
+      + 'scenario no longer handles and that await a human reply (a conversation an operator marked "Done" or "Pending" leaves '
       + 'this list until the contact\'s next message; those the team marked urgent come first). '
       + 'The folders of the Inbox narrow the list as its tabs do: `urgent`, `flagged` (by hand, or found abusive by the '
-      + 'analysis), `done`, and `archived`: without it, conversations ARCHIVED from the Inbox are left out (they still '
+      + 'analysis), `done`, `pending` (the team waits for the contact), and `archived`: without it, conversations ARCHIVED from the Inbox are left out (they still '
       + 'exist, only filed away, and a message from the contact brings them back). `assigned_to` keeps those of one '
       + 'member (an id from list_members), or with aucune those assigned to nobody; `group_id` keeps those a group keeps '
       + '(an id from list_groups: no one in it took them yet); `q` searches the contact\'s name, the '
@@ -814,7 +815,8 @@ export const OUTILS: OutilMcp[] = [
       + 'falls in that period; to go through a whole period, pass `next_cursor` back as `cursor` until it is absent. '
       + 'Each conversation gives its `contact_id`, which `tag_contacts` accepts, and the member it is assigned to: '
       + '`assigned_to` (their name) and `assigned_to_id` (their id, the one the `assigned_to` filter takes); or the group '
-      + 'that keeps it: `assigned_group` (its name) and `assigned_group_id`.',
+      + 'that keeps it: `assigned_group` (its name) and `assigned_group_id`; and `pending`, true when the team waits for '
+      + 'the contact.',
     annotations: lecture('List conversations'),
     entree: {
       type: 'object',
@@ -825,6 +827,7 @@ export const OUTILS: OutilMcp[] = [
         customer_replied: { type: 'boolean', description: 'true keeps only the conversations where the customer has written at least once, whoever wrote last (the Customer replied folder).' },
         flagged: { type: 'boolean', description: 'true keeps only the flagged conversations (the Flagged folder): flagged by hand, or found abusive by the analysis.' },
         done: { type: 'boolean', description: 'true keeps only the conversations marked done (the Done folder).' },
+        pending: { type: 'boolean', description: 'true keeps only the conversations where the team waits for the contact (the Pending folder).' },
         archived: { type: 'boolean', description: 'true lists the ARCHIVED conversations instead of the others (the Archived folder).' },
         assigned_to: {
           type: 'string', pattern: MOTIF_AFFECTEE,
@@ -866,6 +869,8 @@ export const OUTILS: OutilMcp[] = [
           last_preview: c.lastPreview,
           unread: c.unread,
           handled_by: c.controlOwner,
+          // « En attente » (0398) : l'équipe attend le contact, il n'y a rien à lui répondre.
+          pending: c.enAttente,
           assigned_to: c.assignedToName ?? c.assignedTo,
           // L'identifiant du membre, celui que le filtre `assigned_to` prend (relecture de la 8b) : le nom ne s'y repasse pas.
           assigned_to_id: c.assignedTo,

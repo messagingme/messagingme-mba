@@ -44,7 +44,7 @@ function monterLeJob(o: { depart?: ControlOwner; banc?: Omit<OptionsBanc, 'conve
   const declencheurs: string[] = [];
   const deps: WebhookJobDeps = {
     store: { insertEvent: async () => true },
-    inbox: { recordInbound: async (_t, m) => { enregistres.push(m); return { rouverte: o.rouverte === true }; }, phoneNumberTenant: async () => 't1' },
+    inbox: { recordInbound: async (_t, m) => { enregistres.push(m); return { rouverte: o.rouverte === true, attenteLevee: false }; }, phoneNumberTenant: async () => 't1' },
     arriveesPub: aucuneArriveePub,
     routagePub: aucunRoutagePub,
     signalReponse: aucunSignalReponse,

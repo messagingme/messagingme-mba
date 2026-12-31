@@ -21,7 +21,7 @@ import {
  * « À traiter » : le MÊME prédicat que l'Inbox (`ATTEND_UN_MESSAGE_SQL`, `src/inbox/store.pg.ts`), recopié et tenu par un test. Sans les
  * e-mails, que l'API publique ne montre pas.
  */
-export const A_TRAITER_V1_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null`;
+export const A_TRAITER_V1_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null and c.en_attente_le is null`;
 
 /** Le dernier message WhatsApp du contact, par l'index `(conversation_id, created_at)` : la fenêtre de 24 h en part. */
 const DERNIER_ENTRANT_SQL = `(select m.created_at from conversation_messages m

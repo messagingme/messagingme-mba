@@ -43,7 +43,7 @@ const PAYLOAD = (field: 'messages' | 'standby' | null) => ({
 function fauxStore() {
   const ecrits: Array<{ owner: string; only?: readonly string[]; saufEscalade?: boolean; effacerEscalade?: boolean; messageEnvoyeLe?: Date }> = [];
   const store: InboxStore = {
-    recordInbound: async (_t: string, _m: InboundMessage) => ({ rouverte: false }),
+    recordInbound: async (_t: string, _m: InboundMessage) => ({ rouverte: false, attenteLevee: false }),
   };
   const { fil } = bancDuFil({
     depot: {
@@ -107,7 +107,7 @@ describe('le détenteur du fil se déduit du `field` de chaque entrant', () => {
     // Les suites qui ne parlent pas du détenteur passent une correction inerte : le message reste la donnée métier.
     const recus: string[] = [];
     await processInbound(await entrantsDe(PAYLOAD('standby'), 'tenant-1'), {
-      recordInbound: async (_t, m) => { recus.push(m.body ?? ''); return { rouverte: false }; },
+      recordInbound: async (_t, m) => { recus.push(m.body ?? ''); return { rouverte: false, attenteLevee: false }; },
     }, { optOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur });
     expect(recus).toEqual(['coucou']);
   });
@@ -117,7 +117,7 @@ describe('le détenteur du fil se déduit du `field` de chaque entrant', () => {
     // le `standby` du même message, alors que Meta venait de nous céder le fil.
     const ordre: string[] = [];
     await processInbound(await entrantsDe(PAYLOAD('standby'), 'tenant-1'), {
-      recordInbound: async () => { ordre.push('enregistre'); return { rouverte: false }; },
+      recordInbound: async () => { ordre.push('enregistre'); return { rouverte: false, attenteLevee: false }; },
     }, {
       optOut: aucunStop,
       detenteur: { entrantEnStandby: async () => { ordre.push('detenteur'); } },
@@ -141,7 +141,7 @@ describe('le détenteur du fil se déduit du `field` de chaque entrant', () => {
     const recus: string[] = [];
     const { fil } = bancDuFil({ depot: { setControlOwner: async () => { throw new Error('base indisponible'); } } });
     await processInbound(await entrantsDe(PAYLOAD('standby'), 'tenant-1'), {
-      recordInbound: async (_t, m) => { recus.push(m.body ?? ''); return { rouverte: false }; },
+      recordInbound: async (_t, m) => { recus.push(m.body ?? ''); return { rouverte: false, attenteLevee: false }; },
     }, { optOut: aucunStop, detenteur: fil });
     expect(recus).toEqual(['coucou']);
   });

@@ -77,6 +77,7 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     // Le dossier d'un groupe (lot 3 des groupes de l'Inbox) : l'identifiant que `list_groups` rend.
     groupe: outil('list_conversations', 'group_id'),
     traitees: outil('list_conversations', 'done'),
+    enAttente: outil('list_conversations', 'pending'),
     affectee: outil('list_conversations', 'assigned_to'),
     q: outil('list_conversations', 'q'),
   },

@@ -10,7 +10,7 @@ import { MediaExpire } from '../src/inbox/media-entrant';
 import { CreditEpuise } from '../src/inbox/transcrire';
 import { MediaTropGros } from '../src/meta/media';
 import { capturerJournal } from './journal';
-import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
+import { COMPTEURS_VIDES, inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 import { bancDuFil } from './banc-du-fil';
 import { RetraitDeLaListeRefuse } from '../src/mba/liste';
 import type { AuteurDuChangement } from '../src/inbox/evenements';
@@ -41,7 +41,7 @@ function app(over: SurchargeApp = {}) {
   const conversations: ConversationsTest = {
     ...inboxDepInerte,
     listConversations: async () => [
-      { id: 'c1', waId: '33611', profileName: 'Julie', lastPreview: 'Oui', lastMessageAt: '2026-07-06T00:00:00.000Z', controlOwner: 'app_workflow', unread: true, assignedTo: null, assignedToName: null },
+      { id: 'c1', waId: '33611', profileName: 'Julie', lastPreview: 'Oui', lastMessageAt: '2026-07-06T00:00:00.000Z', controlOwner: 'app_workflow', unread: true, assignedTo: null, assignedToName: null, enAttente: false },
     ],
     getConversationContext: async (id) => (id === 'c1' ? { waId: '33611', windowOpen: true, lastInboundAt: '2026-07-06T00:00:00.000Z' } : null),
     getMessages: async () => [
@@ -903,7 +903,7 @@ describe('affectation des conversations', () => {
         setAssignee: async () => true,
         compterConversations: async () => {
           lectures += 1;
-          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 1, parMembre: [] };
+          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, enAttente: 0, nonAffectees: 1, parMembre: [] };
         },
       },
     });
@@ -1336,7 +1336,7 @@ describe('marquer « Traité », à la main (migration 0160)', () => {
         marquerTraitee: async () => true,
         compterConversations: async () => {
           lectures += 1;
-          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
+          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, enAttente: 0, nonAffectees: 0, parMembre: [] };
         },
       },
     });
@@ -1344,6 +1344,111 @@ describe('marquer « Traité », à la main (migration 0160)', () => {
     await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/traiter`, ...auth() });
     await a.inject({ method: 'GET', url: '/tenants/t1/conversations/counts', ...auth() });
     expect(lectures).toBe(2);
+  });
+});
+
+describe('mettre « En attente », à la main (0398)', () => {
+  /** La conversation `CONV` (contact 33611) sur le vrai contrôle du fil ; `poses` : ce que le magasin a reçu. */
+  type Issue = Awaited<ReturnType<InboxDep['mettreEnAttente']>>;
+  const monter = (banc: Parameters<typeof bancDuFil>[0] = {}, issue: Issue = 'fait', refus: 'client_a_ecrit' | 'archivee' | null = null) => {
+    const poses: unknown[][] = [];
+    const b = bancDuFil({ conversations: { 33611: { owner: 'mba' } }, surLaListe: ['33611'], ...banc });
+    let lectures = 0;
+    const vus: unknown[] = [];
+    const a = app({
+      reprendreLaMain: b.fil.reprendreLaMain,
+      inbox: {
+        avantMiseEnAttente: async (t, id, vu) => { vus.push(vu); return id === CONV && t === 't1' ? { waId: '33611', refus } : null; },
+        mettreEnAttente: async (...args) => { poses.push(args); return issue; },
+        compterConversations: async () => { lectures += 1; return COMPTEURS_VIDES; },
+      },
+    });
+    const poster = (chemin: string, id = CONV, qui = auth(), payload?: object) =>
+      a.inject({ method: 'POST', url: `/tenants/t1/conversations/${id}/${chemin}`, ...qui, ...(payload ? { payload } : {}) });
+    const compter = () => a.inject({ method: 'GET', url: '/tenants/t1/conversations/counts', ...auth() });
+    return { b, poses, vus, poster, compter, lectures: () => lectures };
+  };
+
+  it('🔴 poser prend le fil d’abord, puis écrit, et les compteurs repartent en base', async () => {
+    const m = monter();
+    await m.compter();
+    const res = await m.poster('mettre-en-attente');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ enAttente: true });
+    expect(m.b.appels).toEqual(['retrait:33611']);
+    expect(m.b.etat('33611')?.owner).toBe('app_human');
+    expect(m.poses.map((p) => p.slice(0, 3))).toEqual([['t1', CONV, true]]);
+    // L'auteur vient de la session, le même pour la prise et pour la pose.
+    expect(m.poses[0]![3]).toEqual(m.b.ecritures[0]!.opts?.par);
+    await m.compter();
+    expect(m.lectures()).toBe(2);
+  });
+
+  it('🔴 retirer n’écrit que le statut : aucun appel à Meta, le fil ne bouge pas', async () => {
+    const m = monter();
+    await m.compter();
+    const res = await m.poster('ne-plus-attendre');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ enAttente: false });
+    expect(m.b.appels).toEqual([]);
+    expect(m.b.etat('33611')?.owner).toBe('mba');
+    expect(m.poses.map((p) => p.slice(0, 3))).toEqual([['t1', CONV, false]]);
+    await m.compter();
+    expect(m.lectures()).toBe(2);
+  });
+
+  it('🔴 la prise refusée, par Meta ou par un scénario qui a repris le fil : 409, qui dit que rien n’est posé', async () => {
+    const refus = monter({ retrait: ['refuse'] });
+    const res = await refus.poster('mettre-en-attente');
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toContain('en attente');
+    expect(refus.poses).toEqual([]);
+    expect((await monter({}, 'pas_a_l_equipe').poster('mettre-en-attente')).statusCode).toBe(409);
+  });
+
+  it('🔴 `vuJusqua` : le client a écrit depuis, 409 avec SA raison, avant toute prise', async () => {
+    const VU = '2026-12-31T10:00:00.123456Z';
+    const m = monter({}, 'fait', 'client_a_ecrit');
+    const res = await m.poster('mettre-en-attente', CONV, auth(), { vuJusqua: VU });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'client_a_ecrit' });
+    expect(m.vus).toEqual([VU]);
+    expect(m.b.appels).toEqual([]);
+    expect(m.poses).toEqual([]);
+    // La prise refusée porte un autre code.
+    expect((await monter({ retrait: ['refuse'] }).poster('mettre-en-attente')).json()).toMatchObject({ code: 'prise_refusee' });
+    // Lu jusqu'au bout : la précondition voyage jusqu'à l'écriture, à la microseconde.
+    const ok = monter();
+    expect((await ok.poster('mettre-en-attente', CONV, auth(), { vuJusqua: VU })).statusCode).toBe(200);
+    expect(ok.poses[0]![4]).toBe(VU);
+  });
+
+  it('🔴 une conversation archivée : 409 avec sa raison, sans prendre le fil', async () => {
+    const m = monter({}, 'fait', 'archivee');
+    const res = await m.poster('mettre-en-attente');
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'archivee', error: expect.stringContaining('archivée') });
+    expect(m.b.appels).toEqual([]);
+    expect(m.poses).toEqual([]);
+  });
+
+  it('un `vuJusqua` illisible est refusé, jamais ignoré : l’appelant croirait la précondition tenue', async () => {
+    const m = monter();
+    for (const vuJusqua of ['hier', '2026-12-31T10:00:00', 12]) {
+      expect((await m.poster('mettre-en-attente', CONV, auth(), { vuJusqua })).statusCode, String(vuJusqua)).toBe(400);
+    }
+    expect(m.poses).toEqual([]);
+  });
+
+  it('ouvert à tous les rôles ; inconnue ou identifiant mal formé : 404, sans toucher au fil', async () => {
+    expect((await monter().poster('mettre-en-attente', CONV, authAgent())).statusCode).toBe(200);
+    const m = monter({}, 'inconnue');
+    const autre = '99999999-9999-4999-8999-999999999999';
+    for (const chemin of ['mettre-en-attente', 'ne-plus-attendre']) {
+      for (const id of [autre, 'pas-un-uuid']) expect((await m.poster(chemin, id)).statusCode, `${chemin} ${id}`).toBe(404);
+    }
+    expect(m.b.appels).toEqual([]);
+    expect(m.poses.map((p) => p.slice(1, 3))).toEqual([[autre, false]]);
   });
 });
 
@@ -1615,9 +1720,9 @@ describe('les filtres de la liste arrivent au magasin', () => {
   it('les autres dossiers passent toujours, eux aussi', async () => {
     vus.length = 0;
     const a = espion();
-    await a.inject({ method: 'GET', url: '/tenants/t1/conversations?aTraiter=1&signalees=1&archivees=1&traitees=1', ...auth() });
+    await a.inject({ method: 'GET', url: '/tenants/t1/conversations?aTraiter=1&signalees=1&archivees=1&traitees=1&enAttente=1', ...auth() });
     // `traitees` (migration 0160) : le maillon qu'on oublie est la ROUTE, cf. le docblock de ce bloc.
-    expect(vus[0]).toMatchObject({ aTraiter: true, signalees: true, archivees: true, traitees: true });
+    expect(vus[0]).toMatchObject({ aTraiter: true, signalees: true, archivees: true, traitees: true, enAttente: true });
     await a.close();
   });
 

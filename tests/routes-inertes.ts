@@ -378,7 +378,7 @@ export const champsInertes: Pick<FieldsRouteDeps, 'tenantCode' | 'contacts' | 'a
 export const priseDeFilSansEffet = async (): Promise<void> => {};
 
 /** `compterConversations` absente : la route rendait ces zéros. */
-export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
+export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, enAttente: 0, nonAffectees: 0, parMembre: [] };
 
 export const inboxInerte: Pick<InboxRouteDeps,
   'audit' | 'ouvrirConversation' | 'guet' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'
@@ -427,7 +427,7 @@ export const sansVisiteur: LectureDesVisiteurs = { etat: async () => null };
 
 export const inboxDepInerte: Pick<InboxDep,
   'effacerMessages' | 'ouvrirConversationDuContact' | 'countUnread' | 'compterConversations'
-  | 'archiverConversation' | 'signalerConversation' | 'marquerUrgente' | 'marquerTraitee' | 'getAssignee' | 'setAssignee'
+  | 'archiverConversation' | 'signalerConversation' | 'marquerUrgente' | 'marquerTraitee' | 'mettreEnAttente' | 'avantMiseEnAttente' | 'getAssignee' | 'setAssignee'
   | 'prendreSiLibre' | 'membresPourAffectation' | 'detailConversation'
   | 'cibleDe' | 'porteeDe' | 'groupesPourAffectation' | 'envoyerAuGroupe'> = {
   effacerMessages: neDevraitPasEtreAppelee('effacerMessages'),
@@ -440,6 +440,8 @@ export const inboxDepInerte: Pick<InboxDep,
   // Absente : la route n'existait pas ; `false` rend le 404 d'une conversation inconnue.
   marquerUrgente: async () => false,
   marquerTraitee: async () => false,
+  mettreEnAttente: async () => 'inconnue',
+  avantMiseEnAttente: async () => null,
   // Absente : personne n'était considéré comme affecté, tout le monde écrivait. `undefined` (conversation
   // inconnue) est précisément le cas où `refusAffectation` ne se prononce pas.
   getAssignee: async () => undefined,
@@ -2057,6 +2059,8 @@ export const mcpInboxInertes: Pick<DepsMcp, 'marquesConversation' | 'ouvrirConve
     signalerConversation: neDevraitPasEtreAppelee('inbox.signalerConversation'),
     marquerUrgente: neDevraitPasEtreAppelee('inbox.marquerUrgente'),
     marquerTraitee: neDevraitPasEtreAppelee('inbox.marquerTraitee'),
+    mettreEnAttente: neDevraitPasEtreAppelee('inbox.mettreEnAttente'),
+    avantMiseEnAttente: neDevraitPasEtreAppelee('inbox.avantMiseEnAttente'),
   },
   ouvrirConversation: async () => null,
   reglagesInbox: {

@@ -5,7 +5,7 @@ import {
 } from '../../src/http/shopify';
 import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsEssaiSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond } from '../../src/http/agents';
-import { corpsAffectation, corpsEnvoiFichier, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../../src/http/inbox';
+import { corpsAffectation, corpsEnvoiFichier, corpsEnvoiModele, corpsLancementScenario, corpsMiseEnAttente, corpsReponse, corpsTranscription } from '../../src/http/inbox';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
@@ -451,6 +451,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /conversations/:conversationId/ne-plus-urgent': SANS_CORPS,
   'POST /conversations/:conversationId/traiter': SANS_CORPS,
   'POST /conversations/:conversationId/ne-plus-traiter': SANS_CORPS,
+  'POST /conversations/:conversationId/mettre-en-attente': { schema: corpsMiseEnAttente, noms: { vuJusqua: 'seen_until' } },
+  'POST /conversations/:conversationId/ne-plus-attendre': SANS_CORPS,
   'POST /conversations/:conversationId/read': SANS_CORPS,
   'POST /conversations/:conversationId/messages/:messageId/transcrire': { schema: corpsTranscription, noms: { traduire: 'translate_to' } },
 
@@ -693,6 +695,8 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   // motifs de zod (avec et sans secondes) n'apprennent rien de plus au modèle, et la fonction partagée refuse le reste en le
   // disant (« date ISO 8601 attendue, avec son fuseau »).
   'POST /evenements/adresses/:adresseId/rejeu-echecs': ['depuis : motif non annoncé'],
+  // « En attente » (0398), voulu pour la même raison : `seen_until` est annoncé `format: date-time`.
+  'POST /conversations/:conversationId/mettre-en-attente': ['vuJusqua : motif non annoncé'],
   // B10, livraison 8c-3, voulus. Le numéro d'un contact : la route refuse un texte vide, l'outil annonce le motif E.164
   // (`+` et de 8 à 15 chiffres), qui en exige déjà neuf caractères ; une longueur de plus n'apprendrait rien au modèle, et la
   // comparaison ne lit pas les longueurs d'un motif. Les étiquettes d'un import : la route coupe aussi un texte « a, b » aux

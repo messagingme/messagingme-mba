@@ -69,6 +69,7 @@ describe('chaque écriture de l’Inbox porte son événement dans sa propre req
     'async setControlOwner(',
     'async marquerEscalade(',
     'private async basculerRangement(',
+    'async mettreEnAttente(',
     'async signalerConversation(',
     'private async basculerUrgence(',
     'async setAssignee(',
@@ -117,6 +118,8 @@ describe('chaque écriture de l’Inbox porte son événement dans sa propre req
     // `for key share` sur la conversation. Le verrou juste est celui que l'update prend lui-même.
     expect(source).not.toMatch(/for update\) avant/);
     expect(source.match(/for no key update\) avant/g)).toHaveLength(7);
+    // « En attente » le lit dans son propre `with` : il en rend aussi la raison du refus.
+    expect(corps('async mettreEnAttente(')).toContain('for no key update\n       ),\n       maj as (');
   });
 
   it('« Marquer urgent » de la console et l’outil de l’agent IA passent par la même bascule', () => {
@@ -137,6 +140,21 @@ describe('chaque écriture de l’Inbox porte son événement dans sa propre req
     expect(c).toContain("(case when $3::boolean and maj.avant_urgente is not null then 'urgence_levee' end)");
   });
 
+  /**
+   * 🔴 « EN ATTENTE » N'EXISTE QUE SUR UN FIL DE L'ÉQUIPE (0398) : la garde est dans le `where` de l'écriture, jamais
+   * dans une lecture d'avant, et toute bascule qui retire le fil à l'équipe lève le statut dans sa requête. Leurs effets
+   * en base : `tests/integration/inbox-en-attente.integration.test.ts`.
+   */
+  it('🔴 « En attente » : la garde du détenteur est dans l’écriture, et ce qui range ou bascule la conversation le lève', () => {
+    expect(corps('async mettreEnAttente(')).toMatch(/where c\.id = avant\.avant_id\s+and \(not \$3::boolean or \(c\.control_owner = 'app_human' and /);
+    const rangement = corps('private async basculerRangement(');
+    expect(rangement).toContain('en_attente_le = case when $3::boolean then null else c.en_attente_le end');
+    expect(rangement).toContain("(case when $3::boolean and maj.avant_attente is not null then 'attente_levee' end)");
+    const bascule = corps('async setControlOwner(');
+    expect(bascule).toContain("en_attente_le = case when $3 = 'app_human' then c.en_attente_le end");
+    expect(bascule).toContain("(case when maj.ancienne_attente is not null and maj.en_attente_le is null then 'attente_levee' end)");
+  });
+
   it('🔴 « rendre » à l’agent de Meta se classe AVANT la lecture des colonnes', () => {
     // Sans cet ordre, le drapeau serait lu après `ancien_detenteur = 'mba'`, qui rend `prise_mba` : l'inverse du geste.
     const c = corps('async setControlOwner(');
@@ -155,8 +173,9 @@ describe('chaque écriture de l’Inbox porte son événement dans sa propre req
     // la prise ET le passage. Le drapeau d'escalade (`$8`) n'y est pour rien (décision du 2026-09-29).
     expect(c).toContain(`(case when $12::boolean and $3 = 'app_human' and maj.ancien_detenteur in ('app_workflow', 'mba') then 'escaladee' end)`);
     expect(c).toContain('opts.messageEnvoyeLe ?? null, opts.escalade === true, auteur.acteur');
-    // `$12` reste `ouvreUneDemande` ; `$13`, ajouté après lui, est `saufParcours` (la règle unique, 2026-11-19).
-    expect(c).toMatch(/opts\.rendAgentDeMeta === true,\s+opts\.ouvreUneDemande === true, opts\.saufParcours === true\]/);
+    // `$12` reste `ouvreUneDemande` ; `$13`, ajouté après lui, est `saufParcours` (la règle unique, 2026-11-19), puis
+    // `$14` est `saufEnAttente` (0398).
+    expect(c).toMatch(/opts\.rendAgentDeMeta === true,\s+opts\.ouvreUneDemande === true, opts\.saufParcours === true, opts\.saufEnAttente === true\]/);
   });
 
   it('🔴 la frise ne nomme que des collaborateurs DE L’ESPACE (acteur, cible, et l’assigné du panneau)', () => {

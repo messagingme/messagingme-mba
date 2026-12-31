@@ -85,7 +85,7 @@ function app(
       listConversations: async (tenant) => {
         traces.listes.push(tenant);
         return tenant === 't1'
-          ? [{ id: 'cv1', waId: '33600000001', profileName: 'Léa', lastPreview: 'bonjour', lastMessageAt: '2026-09-01T10:00:00.000Z', controlOwner: 'app_workflow', unread: true, assignedTo: null, assignedToName: null }]
+          ? [{ id: 'cv1', waId: '33600000001', profileName: 'Léa', lastPreview: 'bonjour', lastMessageAt: '2026-09-01T10:00:00.000Z', controlOwner: 'app_workflow', unread: true, assignedTo: null, assignedToName: null, enAttente: false }]
           : [];
       },
       // La garde tenant vit ICI, comme dans le store réel : une conversation d'un autre espace rend `null`,
@@ -1069,7 +1069,8 @@ describe('serveur MCP : cohérence du catalogue', () => {
       set_contacts_consent: [true, false, false],
       // L'Inbox (B10, livraison 2a) : reposer les mêmes marques ou les mêmes réglages ne change rien ; une transcription
       // déjà faite rend la même sans repayer, mais elle part chez le fournisseur d'IA.
-      update_conversation: [true, true, false],
+      // `pending: true` peut retirer le contact de la liste de l'agent de Meta, comme `control_conversation`.
+      update_conversation: [true, true, true],
       transcribe_message: [true, true, true],
       update_inbox_settings: [true, true, false],
       // L'effacement des messages (B10, livraison 2b) : chaque appel prépare un bouton de plus, rien ne part avant le clic

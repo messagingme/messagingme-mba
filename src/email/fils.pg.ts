@@ -104,8 +104,8 @@ export class PgFilsEmail {
   }
 
   /**
-   * Range un e-mail reçu, une seule fois (`cle`), et met sa conversation dans « À traiter », sortie d'Archivé et de « Traité » comme par un
-   * message WhatsApp. Une seule instruction. `false` : déjà rangé. Lève si le fil a disparu : l'appelant le dit à l'expéditeur.
+   * Range un e-mail reçu, une seule fois (`cle`), et met sa conversation dans « À traiter », sortie d'Archivé, de « Traité » et d'« En attente »
+   * comme par un message WhatsApp (le délai de reprise repart alors aussi, `upsertConversationByWaId`). Une seule instruction. `false` : déjà rangé. Lève si le fil a disparu : l'appelant le dit à l'expéditeur.
    */
   async inscrireRecu(jeton: string, e: {
     cle: string; sujet: string; texte: string; texteEntier: string | null; expediteur: string | null;
@@ -120,19 +120,24 @@ export class PgFilsEmail {
          returning conversation_id
        ),
        avant as (
-         select c.id, c.archived_at, c.traitee_le from conversations c join ecrit on ecrit.conversation_id = c.id for no key update of c
+         select c.id, c.archived_at, c.traitee_le, c.en_attente_le from conversations c join ecrit on ecrit.conversation_id = c.id for no key update of c
        ),
        maj as (
          update conversations c set last_message_at = now(), email_dernier_le = now(), last_preview = $8, email_a_traiter_le = now(),
-                archived_at = null, traitee_le = null
+                archived_at = null, traitee_le = null, en_attente_le = null,
+                control_changed_at = case when avant.en_attente_le is not null then now() else c.control_changed_at end
            from avant where c.id = avant.id
          returning c.id, c.tenant_id, c.contact_id
        ),
        suite as (update email_fils f set dernier_recu_id = $9, chaine = $10 from ecrit where f.jeton = $1),
        evenement as (
          insert into conversation_evenements (tenant_id, conversation_id, type, cause)
-         select maj.tenant_id, maj.id, 'rouverte', $11::text from maj join avant on avant.id = maj.id
-          where avant.archived_at is not null or avant.traitee_le is not null
+         select maj.tenant_id, maj.id, e.type, $11::text from maj join avant on avant.id = maj.id
+           cross join lateral (values
+             (case when avant.archived_at is not null or avant.traitee_le is not null then 'rouverte' end),
+             (case when avant.en_attente_le is not null then 'attente_levee' end)
+           ) as e(type)
+          where e.type is not null
        ),
        fiche as (
          update contacts k set derniere_activite_le = greatest(k.derniere_activite_le, now())

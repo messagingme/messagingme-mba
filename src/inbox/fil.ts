@@ -129,6 +129,12 @@ export interface EcritureDuFil {
    * confié, et notre colonne doit le dire (la remise relit la règle juste avant de confier).
    */
   saufParcours?: boolean;
+  /**
+   * N'écrit pas sur une conversation « En attente » (0398), rejoué au moment d'écrire : le balayage a lu son lot plus tôt,
+   * et l'équipe a pu poser le statut depuis. Posé par les portes AUTOMATIQUES seules ; un geste délibéré (lancement d'un
+   * scénario, « Rendre la main ») passe, et lève le statut dans la même requête.
+   */
+  saufEnAttente?: boolean;
 }
 
 /**
@@ -160,9 +166,10 @@ export interface DepsControleDuFil {
     marquerEscalade(tenantId: string, waId: string, cause: string): Promise<boolean>;
     /**
      * Ce que la remise « personne ne suit » lit du fil : son détenteur, le temps écoulé depuis `control_changed_at`
-     * (`null` = non daté), et s'il porte une escalade sans réponse. L'absence de conversation vaut `app_workflow`.
+     * (`null` = non daté), s'il porte une escalade sans réponse, et s'il est « En attente ». L'absence de conversation vaut
+     * `app_workflow`.
      */
-    etatDuFil(tenantId: string, waId: string): Promise<{ owner: ControlOwner; depuisMs: number | null; escaladee: boolean }>;
+    etatDuFil(tenantId: string, waId: string): Promise<{ owner: ControlOwner; depuisMs: number | null; escaladee: boolean; enAttente: boolean }>;
     /**
      * Ouvre une demande du Quantitatif > Performance (l'événement `escaladee`) sur un fil que l'équipe tient encore,
      * sans bascule : un client rouvre une conversation « Traité » ou archivée, et c'est l'équipe qui lui doit la
@@ -274,7 +281,9 @@ export interface DepsControleDuFil {
 
 /**
  * Ce que la remise « personne ne suit » sait des messages qu'elle remet. `rouverte` : l'un d'eux vient de sortir la
- * conversation de « Traité » ou d'Archivé. Les deux autres ne servent que le répondeur IA, et leur absence vaut
+ * conversation de « Traité » ou d'Archivé. `attenteLevee` : l'un d'eux vient de lever « En attente », et l'équipe garde le
+ * fil quel que soit le temps écoulé ; c'est l'écriture du message qui le dit, la remise lit le fil après elle et n'y voit
+ * plus rien. Les deux autres ne servent que le répondeur IA, et leur absence vaut
  * « inconnu » : `messageDeclencheur`, le dernier message du contact (le parcours du répondeur naît en l'ayant reçu,
  * sa redélivrance n'enfile pas un second tour) ; `redelivre`, tous ses messages étaient déjà connus ;
  * `reactionsSeules`, ce ne sont que des réactions (un emoji, ou son retrait), décidé sur leur TYPE par la remise
@@ -283,6 +292,7 @@ export interface DepsControleDuFil {
  */
 export interface EntreeDuContact {
   rouverte: boolean;
+  attenteLevee?: boolean;
   messageDeclencheur?: string | null;
   redelivre?: boolean;
   reactionsSeules?: boolean;
@@ -413,7 +423,8 @@ export interface ControleDuFil {
    * balayage, `./delai-reprise.ts`) : il est alors confié à l'agent, qui répond à CE message, même après plus de
    * 24 h de silence (c'est le client qui vient d'ouvrir la fenêtre). Sinon il reste à l'équipe, et si ce message
    * vient de rouvrir la conversation (`entree.rouverte` : elle était « Traité » ou archivée), une demande s'ouvre
-   * pour elle (`ouvrirUneDemande`).
+   * pour elle (`ouvrirUneDemande`). Un message qui vient de lever « En attente » (`entree.attenteLevee`) lui reste TOUJOURS,
+   * délai écoulé ou non, avec une demande : l'équipe attendait cette réponse.
    */
   remettreSiPersonneNeSuit(tenantId: string, waId: string, contenu: string, entree: EntreeDuContact): Promise<void>;
   /**
@@ -425,7 +436,7 @@ export interface ControleDuFil {
    * rend le message à la remise ordinaire.
    */
   remettreLeClicHorsParcours(
-    tenantId: string, waId: string, messageDeclencheur: string, entree: { rouverte: boolean; redelivre: boolean },
+    tenantId: string, waId: string, messageDeclencheur: string, entree: { rouverte: boolean; attenteLevee: boolean; redelivre: boolean },
   ): Promise<'confie' | 'ne_coexiste_pas'>;
   /**
    * Reprendre le fil pour un scénario qu'on démarre délibérément (campagne, lancement depuis l'Inbox, lien de
@@ -526,6 +537,8 @@ const CAUSE_PASSATION = automatique('agent de Meta');
 const PAQUET_FILS_DE_META = 200;
 /** La demande qu'ouvre un client en rouvrant une conversation que l'équipe tient encore (`remettreSiPersonneNeSuit`). */
 export const CAUSE_REOUVERTURE = automatique('le contact réécrit après « Traité » ou l’archivage');
+/** La demande qu'ouvre un client en répondant à une conversation « En attente » (0398). */
+export const CAUSE_FIN_D_ATTENTE = 'message du client sur une conversation en attente';
 
 /**
  * Ce que « confier » a fait. `confie` : le contact est sur la liste de l'agent ; `ajoute` dit s'il vient d'y entrer,
@@ -642,9 +655,11 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     // 🔴 Relu AVANT de confier : l'accusé attendu peut arriver après qu'un scénario a repris le fil (un test relancé
     // dans la foulée, un mot-clé). Confier d'abord mettait le contact sur la liste et rendait le fil à l'agent en
     // plein parcours, l'écriture gardée `only: ['app_human']` ne protégeant que notre colonne (relecture du 3/10).
-    if ((await depot.getControlOwner(tenantId, waId)) !== 'app_human') return;
+    // Et l'équipe a pu mettre la conversation « En attente » depuis : elle attend le client, l'agent ne le prend pas.
+    const fil = await depot.etatDuFil(tenantId, waId);
+    if (fil.owner !== 'app_human' || fil.enAttente) return;
     if ((await confier(tenantId, waId, { automatique: true, faireDeLaPlace: true })).sorte !== 'confie') return;
-    await depot.setControlOwner(tenantId, waId, 'mba', { par: CAUSES.finDeParcours, only: ['app_human'], effacerEscalade: true });
+    await depot.setControlOwner(tenantId, waId, 'mba', { par: CAUSES.finDeParcours, only: ['app_human'], effacerEscalade: true, saufEnAttente: true });
   };
 
   /**
@@ -754,6 +769,15 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
         if (tenuParLEquipe && entree.rouverte) await depot.ouvrirUneDemande(tenantId, waId, CAUSE_REOUVERTURE);
       };
       /**
+       * 🔴 L'ÉQUIPE ATTENDAIT CETTE RÉPONSE (0398) : le fil lui reste, AVANT la garde du délai, qu'une attente de plusieurs
+       * jours a dépassé depuis longtemps, et avant tout répondeur désigné. La demande pose l'escalade : aucun robot ne
+       * reprend le fil tant que personne n'a répondu au client.
+       */
+      if (tenuParLEquipe && entree.attenteLevee === true) {
+        await depot.ouvrirUneDemande(tenantId, waId, CAUSE_FIN_D_ATTENTE);
+        return;
+      }
+      /**
        * Le répondeur que désigne la campagne à laquelle ce message répond (le bloc qui en parle, plus bas), lu UNE fois et
        * seulement quand il décide de quelque chose : la première garde en mode « Équipe », sinon après toutes les gardes.
        */
@@ -818,7 +842,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
        * laisserait à l'équipe. Même garde que vers l'agent de Meta : pas si une escalade est venue entre-temps.
        */
       const reprendreALEquipe = async (): Promise<boolean> => !tenuParLEquipe || depot.setControlOwner(tenantId, waId, 'app_workflow', {
-        par: CAUSES.apresLeDelai, only: ['app_human'], saufEscalade: true, effacerEscalade: true,
+        par: CAUSES.apresLeDelai, only: ['app_human'], saufEscalade: true, effacerEscalade: true, saufEnAttente: true,
       });
 
       /**
@@ -1057,6 +1081,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
       // Le lot du balayage a été lu plus tôt : un scénario a pu démarrer depuis. La règle unique se rejoue AVANT de
       // confier le contact à l'agent de Meta (chez Meta, rien ne le reprendrait), puis à l'écriture (`saufParcours`).
       if (detenteur === 'app_workflow' && (await depot.parcoursTientLeFil(tenantId, waId))) return false;
+      // De même pour une conversation mise « En attente » depuis la lecture du lot (`saufEnAttente` à l'écriture).
+      if (detenteur === 'app_human' && (await depot.etatDuFil(tenantId, waId)).enAttente) return false;
       if (vers === 'mba') {
         try {
           // Sans droit de faire de la place : ces fils sont inactifs depuis le délai de l'équipe, et les confier en
@@ -1071,7 +1097,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
           return false;
         }
       }
-      return depot.setControlOwner(tenantId, waId, vers, { par: CAUSES.inactivite, only: [detenteur], effacerEscalade: true, saufParcours: true });
+      return depot.setControlOwner(tenantId, waId, vers, { par: CAUSES.inactivite, only: [detenteur], effacerEscalade: true, saufParcours: true, saufEnAttente: true });
     },
 
     async peutAgir(tenantId, waId) {
@@ -1131,7 +1157,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
       // L'entrée réelle (relecture de 5b) : une réouverture rouvre la demande de l'équipe qui tient le fil, et une
       // redélivrance de Meta ne relance pas le robot.
       await controle.remettreSiPersonneNeSuit(tenantId, waId, '', {
-        rouverte: entree.rouverte, redelivre: entree.redelivre, messageDeclencheur, horsDuParcoursDEvenement: true,
+        rouverte: entree.rouverte, attenteLevee: entree.attenteLevee, redelivre: entree.redelivre, messageDeclencheur, horsDuParcoursDEvenement: true,
       });
       return 'confie';
     },
