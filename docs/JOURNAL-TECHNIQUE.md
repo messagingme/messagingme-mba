@@ -77,6 +77,18 @@ lots, puis une correction décidée par Julien le soir même.
   (`listHeldControl`) : dans un espace en plage `ferme`, un fil de l'équipe qui attend une réponse (le prédicat du dossier,
   `ATTEND_UN_MESSAGE_SQL`) est laissé de côté. La remise ne change pas. Sept cas d'intégration, joués au banc avant le push ; chacune des cinq
   conditions de la règle, retirée seule, en fait échouer au moins un.
+- **La documentation a rendu `main` rouge une vingtaine de minutes.** Poussée avec la correction (`ae086a271`), elle n'avait régénéré les
+  pages d'aide de la vitrine qu'en français et en anglais : les tests du portugais, de l'espagnol, de l'allemand et de l'italien refusent une
+  page qui n'est plus la traduction de sa jumelle. Seuls les tests du centre d'aide avaient été joués sur l'arbre des docs, et la suite
+  entière sur celui de la correction. Retirée (`3f53bb094`), puis republiée avec treize fragments traduits par langue (`42aa9f1b9`), la
+  suite entière jouée dessus. La règle est entrée au `CLAUDE.md` : une fiche publique retouchée se régénère dans les six langues.
+- **Deux règles dans la même requête.** Une session voisine livrait le même soir « En attente », qui sort aussi du lot du balayage : elle a
+  réuni les deux prédicats. Un test qui ne lisait que les 800 premiers caractères de la requête n'y trouvait plus sa fin, et `main` a été
+  rouge treize minutes de plus (`16b979f09` : il lit la requête entière).
+- **En production** : la correction par le déploiement commun 53037284381 (épinglé sur `16b979f09`, `migration=aucune`, approuvé par
+  Julien). Relu en lecture seule : la règle est dans l'image, la requête rend 68 lignes en 19 ms, aucune erreur de balayage dans les journaux
+  des workers, aucun espace encore en plage `ferme`. Les fiches d'aide chargées depuis `42aa9f1b9` (472 lignes, 0 retirée) : le bot d'aide
+  trouve la plage et la cinquième ligne.
 - **Reste** : l'essai réel sur l'espace d'essai et la boutique de test ; le paramètre de plage de `set_default_responder` (`todo.md`).
 
 ## 2026-12-31 : un modèle utilitaire se compte toujours, même dans la fenêtre de 24 h
