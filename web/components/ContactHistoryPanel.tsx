@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getContactHistory, getContactBilan, getContactSendsForExport, type ContactHistory, type BilanContact, type ContactSend, type ContactConversation } from '@/lib/api';
 import { useT, useLocale } from '@/lib/i18n';
+import { nomDeCampagne } from '@/lib/nom-de-campagne';
 import { balise } from '@/lib/locale';
 import { formatDate, hourMin } from '@/lib/day';
 import { explainMetaError } from '@/lib/meta-errors';
@@ -60,7 +61,7 @@ export function ContactHistoryPanel({ tenantId, contactId }: { tenantId: string;
         t("Type d’erreur", 'Error type'), t("Explication de l’erreur", 'Error explanation'),
       ];
       const rows = sends.map((s) => [
-        s.campaignName, s.status, s.deliveryStatus ?? '', s.category,
+        nomDeCampagne(s.campaignName, t), s.status, s.deliveryStatus ?? '', s.category,
         s.templateName ? `${s.templateName}${s.templateLanguage ? ` (${s.templateLanguage})` : ''}` : (s.workflowName ?? ''),
         s.sentAt ?? '', s.error ?? '', explainMetaError(s.error, locale) ?? '',
       ]);
@@ -147,7 +148,7 @@ function SendRow({ send, stamp }: { send: ContactSend; stamp: (iso: string) => s
     <li className="rounded-carte border border-ink-200 bg-white px-3 py-2.5 text-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-medium text-ink-900">{send.campaignName}</p>
+          <p className="truncate font-medium text-ink-900">{nomDeCampagne(send.campaignName, t)}</p>
           <p className="truncate text-xs text-ink-500">
             {what} · {send.category}
           </p>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { listErreursLivraison, listErreursSysteme, type ErreurLivraison, type EchecAppelSysteme } from '@/lib/api';
 import { useT, useLocale } from '@/lib/i18n';
+import { nomDeCampagne } from '@/lib/nom-de-campagne';
 import { formatDate, hourMin } from '@/lib/day';
 import { cadreCls, cardCls, inputCls } from '@/lib/ui';
 import { toCsv, downloadCsv } from '@/lib/csv';
@@ -132,7 +133,7 @@ export function ErreursLivraison({ tenantId }: { tenantId: string }) {
                 {e.code === null ? t('erreur', 'error') : e.code}
               </span>
               <span className="font-mono text-xs text-ink-500">{e.telephone}</span>
-              <span className="text-xs text-ink-500">{e.campaignName}</span>
+              <span className="text-xs text-ink-500">{nomDeCampagne(e.campaignName ?? '', t)}</span>
               {/* L'ORIGINE distingue quatre pannes très différentes : un refus à l'envoi vient de notre appel,
                   un échec de livraison vient du téléphone d'en face, un échec de scénario ne vient d'aucun
                   des deux, c'est un parcours qui n'a pas pu faire ce qu'il devait (un envoi refusé avec son

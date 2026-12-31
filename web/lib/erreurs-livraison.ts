@@ -1,4 +1,5 @@
 import type { ErreurLivraison } from './api/contacts';
+import { nomDeCampagne } from './nom-de-campagne';
 
 /** La traduction de l'écran (`useT`) : le français, puis l'anglais. */
 type Traduire = (fr: string, en?: string) => string;
@@ -40,6 +41,6 @@ export function libelleOrigine(e: Pick<ErreurLivraison, 'origine' | 'canal' | 'o
 export function csvErreursLivraison(erreurs: readonly ErreurLivraison[], t: Traduire): { entetes: string[]; lignes: string[][] } {
   return {
     entetes: [t('Date (ISO)', 'Date (ISO)'), t('Campagne', 'Campaign'), t('Numéro', 'Number'), t('Code', 'Code'), t('Message', 'Message'), t('Origine', 'Source')],
-    lignes: erreurs.map((e) => [e.at ?? '', e.campaignName ?? '', e.telephone, e.code === null ? '' : String(e.code), e.message ?? '', libelleOrigine(e, t)]),
+    lignes: erreurs.map((e) => [e.at ?? '', nomDeCampagne(e.campaignName ?? '', t), e.telephone, e.code === null ? '' : String(e.code), e.message ?? '', libelleOrigine(e, t)]),
   };
 }

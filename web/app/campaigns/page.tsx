@@ -10,6 +10,7 @@ import { fmtCost, campaignSendLabel } from '@/lib/format';
 import { getCoutParCampagne } from '@/lib/api/stats';
 import { presetRange } from '@/lib/range';
 import { useT, useLocale } from '@/lib/i18n';
+import { nomDeCampagne } from '@/lib/nom-de-campagne';
 import { dateHeure, formatDate, hourMin } from '@/lib/day';
 import { lancementDuBrouillon } from '@/lib/campagne-prevue';
 import {
@@ -316,8 +317,8 @@ function CampaignsInner({ session }: { session: Session }) {
    */
   async function stop(c: CampaignSummary) {
     const ok = await confirmer({ titre: t('Arrêter la campagne', 'Stop the campaign'), message: t(
-      `Arrêter « ${c.name} » ? Elle cessera de prendre les contacts qui arrivent. Pour la rouvrir, il faudra créer une nouvelle campagne.`,
-      `Stop “${c.name}”? It will stop taking incoming contacts. Reopening it means creating a new campaign.`,
+      `Arrêter « ${nomDeCampagne(c.name, t)} » ? Elle cessera de prendre les contacts qui arrivent. Pour la rouvrir, il faudra créer une nouvelle campagne.`,
+      `Stop “${nomDeCampagne(c.name, t)}”? It will stop taking incoming contacts. Reopening it means creating a new campaign.`,
     ), confirmer: t('Arrêter', 'Stop') });
     if (!ok) return;
     await mutateAndReload(c.id, () => stopCampaign(session.tenantId, c.id), t('Arrêt impossible', 'Stop failed'));
@@ -342,8 +343,8 @@ function CampaignsInner({ session }: { session: Session }) {
   }
   async function remove(c: CampaignSummary) {
     const ok = await confirmer({ titre: t('Supprimer la campagne', 'Delete the campaign'), message: t(
-      `Supprimer définitivement « ${c.name} » ? Cette campagne n’a jamais rien envoyé, elle sera effacée pour de bon.`,
-      `Permanently delete “${c.name}”? This campaign never sent anything, it will be erased for good.`,
+      `Supprimer définitivement « ${nomDeCampagne(c.name, t)} » ? Cette campagne n’a jamais rien envoyé, elle sera effacée pour de bon.`,
+      `Permanently delete “${nomDeCampagne(c.name, t)}”? This campaign never sent anything, it will be erased for good.`,
     ), confirmer: t('Supprimer', 'Delete') });
     if (!ok) return;
     await mutateAndReload(c.id, () => deleteCampaign(session.tenantId, c.id), t('Suppression impossible', 'Deletion failed'));
@@ -473,7 +474,7 @@ function CampaignsInner({ session }: { session: Session }) {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{c.name}</span>
+                      <span className="font-medium">{nomDeCampagne(c.name, t)}</span>
                       <Badge status={c.status} />
                       <span className="text-xs text-ink-500">{c.category}</span>
                       {/* Une campagne au fil de l'eau se lit « en cours » comme les autres, alors qu'elle ne
@@ -672,7 +673,7 @@ function DetailPanel({ detail, cout, devise, tenantId, onClose, onRetried }: {
     <div className="mb-4 overflow-hidden rounded-carte border border-ink-200 bg-white">
       <div className="flex items-center justify-between border-b border-ink-100 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold">{detail.name}</span>
+          <span className="text-sm font-semibold">{nomDeCampagne(detail.name, t)}</span>
           <Badge status={detail.status} />
           <span className="text-xs text-ink-500">{campaignSendLabel(detail, locale)}</span>
           <span className="text-xs text-ink-500" data-testid="detail-cout-estime">{t('coût estimé', 'estimated cost')} {cout != null ? `≈ ${fmtCost(cout, locale, devise)}${devise ? '' : ` (${t('devise du compte', 'account currency')})`}` : t('indisponible', 'unavailable')}</span>

@@ -146,8 +146,8 @@ export interface ReponseTraitement { statut: 200 | 503 }
 const OK: ReponseTraitement = { statut: 200 };
 const REESSAYER: ReponseTraitement = { statut: 503 };
 
-/** Le nom de la ligne dans Campagnes, par événement. */
-const LIBELLE: Readonly<Record<EvenementShopify, string>> = {
+/** Le nom de la ligne dans Campagnes, par événement. La console le reconnaît pour le traduire (`web/lib/nom-de-campagne.ts`). */
+export const LIBELLE: Readonly<Record<EvenementShopify, string>> = {
   order_paid: 'commande payée',
   order_fulfilled: 'commande expédiée',
   checkout_abandoned: 'panier abandonné',

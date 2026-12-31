@@ -17,6 +17,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { DailyChart } from '@/components/DailyChart';
 import { BoutonPdf } from '@/components/BoutonPdf';
 import { useT, useLocale } from '@/lib/i18n';
+import { nomDeCampagne } from '@/lib/nom-de-campagne';
 import { phrasesNonChiffrables } from '@/lib/cout-non-chiffrable';
 import { fmtCost, fmtNum, fmtPct, fmtPourcent } from '@/lib/format';
 import { mesureInconnue, ventilationAffichable } from '@/lib/funnel-canal';
@@ -156,7 +157,7 @@ function FunnelCampagne({ tenantId, campagne }: { tenantId: string; campagne: Ca
 
   return (
     <div className="rounded-carte border border-ink-100 p-3" data-testid={`funnel-campagne-${campagne.id}`}>
-      <h4 className="mb-2 truncate text-sm font-medium text-ink-900" title={campagne.name}>{campagne.name}</h4>
+      <h4 className="mb-2 truncate text-sm font-medium text-ink-900" title={nomDeCampagne(campagne.name, t)}>{nomDeCampagne(campagne.name, t)}</h4>
       {loading ? (
         <Squelette forme="carte" />
       ) : !funnel || sent === 0 ? (
@@ -312,7 +313,7 @@ export function CampaignFunnelCard({ tenantId, campaigns, initiale }: {
         {campaigns.length > 0 && (
           <SelecteurMultiple
             libelleTous={t('Choisir des campagnes', 'Pick campaigns')}
-            options={campaigns.map((c) => ({ value: c.id, label: c.name }))}
+            options={campaigns.map((c) => ({ value: c.id, label: nomDeCampagne(c.name, t) }))}
             selection={selection}
             onChange={setChoisies}
             testId="funnel-campagnes"
@@ -518,7 +519,7 @@ export function ErrorBreakdownCard({ errors, tenantId, range }: {
   // Les deux axes se DÉDUISENT des erreurs elles-mêmes, pas d'une liste de campagnes chargée à côté :
   // proposer une campagne sans erreur ferait choisir un filtre qui vide l'écran sans rien expliquer.
   const templates = [...new Set(errors.map((e) => e.templateName).filter((x): x is string => !!x))].sort();
-  const campagnes = [...new Map(errors.map((e) => [e.campaignId, e.campaignName])).entries()]
+  const campagnes = [...new Map(errors.map((e) => [e.campaignId, nomDeCampagne(e.campaignName, t)])).entries()]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
@@ -692,7 +693,7 @@ function ContactsTouches({ tenantId, range, code, campaignIds, templateNames }: 
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                   <span className="truncate text-xs font-medium text-ink-900">{c.contactNom ?? c.telephone}</span>
                   <span className="text-xs text-ink-500">
-                    {c.campaignName ?? ''}
+                    {nomDeCampagne(c.campaignName ?? '', t)}
                     {c.at !== null ? ` · ${formatDate(c.at, locale, { day: '2-digit', month: '2-digit' })}` : ''}
                   </span>
                 </div>
@@ -775,7 +776,7 @@ export function CostChartCard({
         <div className="flex flex-wrap items-center gap-2">
           <SelecteurMultiple
             libelleTous={t('Toutes campagnes', 'All campaigns')}
-            options={campaigns.map((c) => ({ value: c.id, label: c.name }))}
+            options={campaigns.map((c) => ({ value: c.id, label: nomDeCampagne(c.name, t) }))}
             selection={campaignIds}
             onChange={(suivant) => { setCampaignIds(suivant); if (suivant.length > 0) setTemplateNames([]); }}
             testId="cout-campagnes"

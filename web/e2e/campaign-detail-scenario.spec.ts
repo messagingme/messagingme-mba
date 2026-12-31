@@ -74,4 +74,18 @@ test.describe('Campagnes : ce qui a été envoyé + la date', () => {
     const cell = page.locator('td[colspan]');
     await expect(cell).toHaveAttribute('colspan', '5');
   });
+
+  test('🔴 console en anglais : la ligne d’une automation porte son libellé traduit, sa marque et son numéro restent ; un nom saisi ne bouge pas', async ({ page }) => {
+    // Le serveur nomme cette ligne en français, et ce nom est un contrat en base : c'est l'écran qui le traduit.
+    const lignes = [
+      { ...CAMPAIGNS[0], id: 'c-shopify', name: 'Shopify · commande expédiée · #1002' },
+      { ...CAMPAIGNS[0], id: 'c-saisie', name: 'Commande expédiée' },
+    ];
+    await page.addInitScript(() => window.localStorage.setItem('mba_locale', 'en'));
+    await page.route(/\/api\/backend\/.*\/campaigns(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ campaigns: lignes }) }));
+    await page.reload();
+    await expect(page.getByText('Shopify · Order shipped · #1002', { exact: true })).toBeVisible();
+    await expect(page.getByText('Commande expédiée', { exact: true })).toBeVisible();
+    await expect(page.getByText(/commande expédiée · #1002/)).toHaveCount(0);
+  });
 });
