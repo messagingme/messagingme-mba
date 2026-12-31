@@ -1,4 +1,5 @@
 import { jamaisDesabonne, toujoursDAccord } from './consentement';
+import type { StatutConversation } from '../web/lib/partage/statuts-conversation';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { describe, it, expect, vi } from 'vitest';
 import { RetraitDeLaListeRefuse } from '../src/mba/liste';
@@ -676,16 +677,17 @@ describe('WorkflowExecutor : blocs condition & field NOW (contexte injecté par 
    * saisie : chacun coûte une requête, et l'immense majorité des scénarios à condition n'y touche pas. Le câblage
    * (`tests/condition-contexte-systeme.test.ts`) montre ensuite qu'une demande à `false` ne lit rien.
    */
-  it('🔴 dernier message reçu et langue détectée ne sont réclamés que par une Condition qui les teste, dans n’importe quelle famille', async () => {
+  it('🔴 dernier message reçu, langue détectée et statut de la conversation ne sont réclamés que par une Condition qui les teste, dans n’importe quelle famille', async () => {
     const condition = (familles: unknown): WorkflowGraph => ({ nodes: [n('c', 'condition', { familles })], edges: [] });
     const cas: Array<[string, WorkflowGraph, Partial<BesoinsContexte>]> = [
-      ['condition ordinaire', condGraph, { dernierMessageRecu: false, langueDetectee: false }],
+      ['condition ordinaire', condGraph, { dernierMessageRecu: false, langueDetectee: false, statutsConversation: false }],
       ['dernier message dans la 2e famille', condition([
         { code: 'true', nom: 'VIP', groupe: { match: 'all', clauses: [{ kind: 'tag', op: 'has', tag: 'vip' }] } },
         { code: 'k2', nom: 'Endormi', groupe: { match: 'all', clauses: [{ kind: 'dernier_message_recu', op: 'older_than', amount: 7, unit: 'days' }] } },
-      ]), { dernierMessageRecu: true, langueDetectee: false }],
-      ['langue (ancienne forme du bloc)', { nodes: [n('c', 'condition', { match: 'all', clauses: [{ kind: 'langue_detectee', op: 'is', value: 'en' }] })], edges: [] }, { dernierMessageRecu: false, langueDetectee: true }],
-      ['pays : aucune requête, le numéro est déjà là', { nodes: [n('c', 'condition', { match: 'all', clauses: [{ kind: 'pays', op: 'is_one_of', values: ['FR'] }] })], edges: [] }, { dernierMessageRecu: false, langueDetectee: false }],
+      ]), { dernierMessageRecu: true, langueDetectee: false, statutsConversation: false }],
+      ['langue (ancienne forme du bloc)', { nodes: [n('c', 'condition', { match: 'all', clauses: [{ kind: 'langue_detectee', op: 'is', value: 'en' }] })], edges: [] }, { dernierMessageRecu: false, langueDetectee: true, statutsConversation: false }],
+      ['statut de la conversation', { nodes: [n('c', 'condition', { match: 'all', clauses: [{ kind: 'statut_conversation', op: 'is', value: 'en_attente' }] })], edges: [] }, { dernierMessageRecu: false, langueDetectee: false, statutsConversation: true }],
+      ['pays : aucune requête, le numéro est déjà là', { nodes: [n('c', 'condition', { match: 'all', clauses: [{ kind: 'pays', op: 'is_one_of', values: ['FR'] }] })], edges: [] }, { dernierMessageRecu: false, langueDetectee: false, statutsConversation: false }],
     ];
     for (const [nom, g, attendu] of cas) {
       const besoins: Array<BesoinsContexte | undefined> = [];
@@ -718,6 +720,67 @@ describe('WorkflowExecutor : blocs condition & field NOW (contexte injecté par 
     expect(await jouer({ phone: '+447400123456', langueDetectee: 'en' })).toEqual(['tag:en']);
     expect(await jouer({ phone: '+447400123456', dernierMessageRecu: '2026-07-01T10:00:00.000Z' })).toEqual(['tag:dort']);
     expect(await jouer({ phone: '+447400123456' })).toEqual(['tag:sinon']); // rien de connu : « Sinon »
+  });
+
+  /**
+   * 🔴 LE LANCEMENT NE DOIT PAS EFFACER CE QUE LA CONDITION VIENT LIRE. La reprise du fil lève « En attente » et sort la
+   * conversation d'« À traiter » : lus après elle, ces deux statuts seraient toujours faux, et un contact à écarter
+   * recevrait un modèle facturé. La doublure lit donc un état que la reprise MODIFIE, jamais un contexte fixe.
+   */
+  describe('le statut de la conversation au lancement : celui d’avant la reprise du fil', () => {
+    const ecarter = (clause: Record<string, unknown>): WorkflowGraph => ({
+      nodes: [n('c', 'condition', { match: 'all', clauses: [clause] }), n('tpl', 'template', { templateName: 'promo', language: 'fr' }), n('x', 'tag', { tag: 'ecarte' })],
+      edges: [eh('e1', 'c', 'tpl', 'true'), eh('e2', 'c', 'x', 'false')],
+    });
+    const lancer = async (type: 'campagne_scenario' | 'inbox', g: WorkflowGraph, depart: StatutConversation[]) => {
+      let statuts = depart;
+      const ordre: string[] = [];
+      const calls: string[] = [];
+      const ex = new WorkflowExecutor({
+        ...depsInertes,
+        estDesabonne: jamaisDesabonne,
+        aAccordMarketing: toujoursDAccord,
+        runs: avecGardesDEtatInertes(new FakeRuns()),
+        getGraph: async () => g,
+        applyTag: async (_t, _w, tag) => { calls.push(`tag:${tag}`); },
+        setField: async () => {},
+        removeTag: async () => {},
+        clearField: async () => {},
+        sendTemplate: async (_t, _w, name) => { calls.push(`tpl:${name}`); },
+        sendQuickMessage: async () => {},
+        sendFlow: async () => {},
+        sendQuestion: async () => {},
+        reclaimControl: async () => { ordre.push('reprise'); statuts = statuts.filter((s) => s !== 'en_attente' && s !== 'a_traiter'); },
+        evalContext: async (_t, _w, besoins) => {
+          ordre.push('contexte');
+          return baseCtx({ tags: ['vip'], statutsConversation: besoins?.statutsConversation ? statuts : null });
+        },
+      });
+      await ex.demarrer(type, 't1', 'wf1', g, { waId: '33600', contactId: 'c1' });
+      return { calls, ordre };
+    };
+
+    for (const type of ['campagne_scenario', 'inbox'] as const) {
+      for (const statut of ['en_attente', 'a_traiter'] as const) {
+        it(`🔴 ${type} : « n’est pas ${statut} » écarte le contact, aucun modèle ne part`, async () => {
+          const { calls, ordre } = await lancer(type, ecarter({ kind: 'statut_conversation', op: 'is_not', value: statut }), [statut]);
+          expect(calls).toEqual(['tag:ecarte']);
+          expect(ordre).toEqual(['contexte', 'reprise']); // une seule lecture, avant la reprise
+        });
+      }
+    }
+
+    it('un contact qui ne porte pas le statut reçoit le modèle', async () => {
+      const { calls } = await lancer('campagne_scenario', ecarter({ kind: 'statut_conversation', op: 'is_not', value: 'en_attente' }), ['traitee']);
+      expect(calls).toEqual(['tpl:promo']);
+    });
+
+    it('🔴 un graphe sans ce critère : l’ordre et le nombre de lectures d’avant', async () => {
+      expect((await lancer('campagne_scenario', condGraph, ['en_attente'])).ordre).toEqual(['reprise', 'contexte']);
+      // Aucun bloc ne lit le contexte : aucune lecture.
+      const sansCondition: WorkflowGraph = { nodes: [n('t', 'tag', { tag: 'x' })], edges: [] };
+      expect((await lancer('campagne_scenario', sansCondition, ['en_attente'])).ordre).toEqual(['reprise']);
+    });
   });
 
   it('evalContext renvoie null (contact introuvable) -> branche false déterministe', async () => {

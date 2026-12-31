@@ -12,6 +12,7 @@ import { nextNodeByHandle, walk } from '../src/workflow/engine';
 import type { EvalContext } from '../src/workflow/conditions';
 import { lireFiltreFiche } from '../src/crm/filtre-fiche';
 import { INTENTS } from '../web/lib/partage/analyse';
+import { STATUTS_CONVERSATION } from '../web/lib/partage/statuts-conversation';
 import { OUTILS } from '../src/mcp/outils';
 import { OUTILS_MCP } from '../web/lib/mcp-outils';
 import { creerScenario } from '../src/workflow/scenarios-api';
@@ -184,6 +185,23 @@ describe('lireRecette : la Condition et ses bornes', () => {
     expect(refusDeLecture(clause({ champ: 'systeme:humeur', operateur: 'empty' })).message).toContain('champ système inconnu');
   });
 
+  it('le statut de la conversation : est ou n’est pas, l’un des six, et le refus les énumère', () => {
+    for (const valeur of STATUTS_CONVERSATION) {
+      expect(lue(clause({ champ: 'systeme:statut_conversation', operateur: 'is', valeur })).ok, valeur).toBe(true);
+    }
+    const horsListe = refusDeLecture(clause({ champ: 'systeme:statut_conversation', operateur: 'is_not', valeur: 'traité' }));
+    expect(horsListe.chemin).toBe('entree.suite.condition[0].clauses[0].valeur');
+    for (const statut of STATUTS_CONVERSATION) expect(horsListe.message).toContain(statut);
+    expect(refusDeLecture(clause({ champ: 'systeme:statut_conversation', operateur: 'is' })).chemin).toBe('entree.suite.condition[0].clauses[0].valeur');
+    const operateur = refusDeLecture(clause({ champ: 'systeme:statut_conversation', operateur: 'empty' }));
+    expect(operateur.chemin).toBe('entree.suite.condition[0].clauses[0].operateur');
+    expect(operateur.message).toContain('is, is_not');
+    expect(refusDeLecture(clause({ champ: 'systeme:statut_conversation', operateur: 'is', valeurs: ['traitee'] })).chemin).toBe('entree.suite.condition[0].clauses[0].valeurs');
+    expect(refusDeLecture(clause({ champ: 'systeme:statut_conversation', operateur: 'is', valeur: 'traitee', duree: { valeur: 1, unite: 'days' } })).chemin).toBe('entree.suite.condition[0].clauses[0].duree');
+    // Un champ système inconnu nomme celui-ci avec les autres.
+    expect(refusDeLecture(clause({ champ: 'systeme:humeur', operateur: 'empty' })).message).toContain('systeme:statut_conversation');
+  });
+
   it('la dernière analyse se lit par la lecture des filtres d’analyse, sa valeur ramenée à la sienne', () => {
     const [a, b] = INTENTS;
     expect(lue(clause({ analyse: 'analyse_intention', operateur: 'in', valeur: ` ${a}, ${b} ` })))
@@ -284,6 +302,7 @@ describe('compilerRecette : la Condition que le panneau pose', () => {
     expect(une({ champ: 'systeme:dernier_message_recu', operateur: 'newer_than', duree: { valeur: 2, unite: 'hours' } })).toEqual([{ kind: 'dernier_message_recu', op: 'newer_than', amount: 2, unit: 'hours' }]);
     expect(une({ champ: 'systeme:langue_detectee', operateur: 'is_not', valeur: 'fr' })).toEqual([{ kind: 'langue_detectee', op: 'is_not', value: 'fr' }]);
     expect(une({ champ: 'systeme:pays', operateur: 'is_one_of', valeurs: ['FR', 'BE'] })).toEqual([{ kind: 'pays', op: 'is_one_of', values: ['FR', 'BE'] }]);
+    expect(une({ champ: 'systeme:statut_conversation', operateur: 'is_not', valeur: 'en_attente' })).toEqual([{ kind: 'statut_conversation', op: 'is_not', value: 'en_attente' }]);
     expect(une({ analyse: 'analyse_resolue', operateur: 'is_false' })).toEqual([{ kind: 'field', key: 'analyse_resolue', op: 'is_false', value: '' }]);
     expect(une({ jour: 'is_one_of', jours: [6, 0] })).toEqual([{ kind: 'weekday', op: 'is_one_of', days: [6, 0] }]);
     expect(une({ jour: 'is_weekend' })).toEqual([{ kind: 'weekday', op: 'is_weekend' }]);
@@ -435,6 +454,11 @@ describe('decompilerGraphe : un scénario de la console qui porte une Condition 
     // Une date « maintenant » se relit `now`, absente comme écrite ; une durée sans unité est en minutes, comme le moteur.
     expect(avec({ clauses: [{ kind: 'datetime', key: 'derniere_visite', op: 'before' }] })).toMatchObject({ ok: true, valeur: { suite: { condition: [{ clauses: [{ valeur: 'now' }] }] } } });
     expect(avec({ clauses: [{ kind: 'datetime', key: 'derniere_visite', op: 'newer_than', amount: 90 }] })).toMatchObject({ ok: true, valeur: { suite: { condition: [{ clauses: [{ duree: { valeur: 90, unite: 'minutes' } }] }] } } });
+    // Le statut de la conversation se relit, sauf une valeur ou un opérateur que le moteur tient pour faux.
+    expect(avec({ clauses: [{ kind: 'statut_conversation', op: 'is', value: 'en_attente' }] }))
+      .toMatchObject({ ok: true, valeur: { suite: { condition: [{ clauses: [{ champ: 'systeme:statut_conversation', operateur: 'is', valeur: 'en_attente' }] }] } } });
+    expect(avec({ clauses: [{ kind: 'statut_conversation', op: 'is', value: 'perdue' }] })).toEqual(indescriptible);
+    expect(avec({ clauses: [{ kind: 'statut_conversation', op: 'empty' }] })).toEqual(indescriptible);
     // La dernière analyse se relit par la lecture du moteur, sa valeur ramenée à la sienne.
     const [a, b] = INTENTS;
     expect(avec({ clauses: [{ kind: 'field', key: 'analyse_intention', op: 'in', value: `${a}, ${b}` }] }))
@@ -649,11 +673,12 @@ describe('🔴 la recette annoncée porte les bornes neuves, au contrat OpenAPI 
       `tests 1 to ${FAMILLES_CONDITION_MAX} groups`, `"nom"? (${NOM_FAMILLE_MAX} characters`, `up to ${CLAUSES_FAMILLE_MAX} conditions`,
       `1 to ${PAYS_CONDITION_MAX} two-letter codes`, `${DUREE_CONDITION_MAX_JOURS} days at most`, `{ "code", "suite" }, ${SORTIES_AGENT_MAX} at most`,
     ]) expect(texte, phrase).toContain(phrase);
-    for (const mot of ['condition', 'sinon', 'combiner', 'clauses', 'systeme:pays', 'sorties', 'si_humain', 'sans_source', 'si_plafond', 'si_echec', 'consent']) {
+    for (const mot of ['condition', 'sinon', 'combiner', 'clauses', 'systeme:pays', 'systeme:statut_conversation', ...STATUTS_CONVERSATION, 'sorties', 'si_humain', 'sans_source', 'si_plafond', 'si_echec', 'consent']) {
       expect(annonce, mot).toContain(mot);
     }
     expect(annonce).toContain(AIDE_ANALYSE_CONDITION);
     expect(contrat).toContain('"condition"');
+    for (const mot of ['systeme:statut_conversation', ...STATUTS_CONVERSATION]) expect(contrat, mot).toContain(mot);
   });
 
   it('simulate_scenario dit la sortie d’un agent ; le catalogue de la console nomme les blocs neufs', () => {

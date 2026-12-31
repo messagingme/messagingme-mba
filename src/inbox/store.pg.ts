@@ -29,6 +29,7 @@ import {
   CAUSE_MESSAGE_DU_CONTACT, HISTORIQUE_MAX, acteurSql, automatique, borner, colonnesAuteur,
   type AuteurDuChangement, type DetailConversation, type EvenementConversation, type QuiEvenement, type TypeEvenement,
 } from './evenements';
+import { STATUTS_CONVERSATION, type StatutConversation } from '../../web/lib/partage/statuts-conversation';
 
 /**
  * Au-delà de cet âge, notre dernier envoi n'est plus « en vol » : Meta l'a traité (il acquitte en une seconde),
@@ -350,6 +351,20 @@ const refusEnAttenteSql = (c: string, vu: string): string => `case
   when ${c}.archived_at is not null then 'archivee'
   when coalesce((${c}.last_direction = 'in' and date_trunc('milliseconds', ${c}.last_message_at) > ${vu}::timestamptz)
              or date_trunc('milliseconds', ${c}.email_a_traiter_le) > ${vu}::timestamptz, false) then 'client_a_ecrit' end`;
+
+/**
+ * Les statuts d'une conversation, définis une fois : la liste de l'Inbox les affiche, et le bloc Condition d'un scénario
+ * les teste (`statutsDeLaConversation`). `c` = alias de `conversations`. Les mêmes conditions que les dossiers et leurs
+ * compteurs (`compterConversations`) : une étiquette qui dirait autre chose que son dossier serait un second avis.
+ */
+const STATUT_SQL: Record<StatutConversation, string> = {
+  a_traiter: `(c.archived_at is null and ${A_TRAITER_SQL})`,
+  en_attente: '(c.en_attente_le is not null)',
+  traitee: '(c.traitee_le is not null)',
+  urgente: '(c.urgente_le is not null)',
+  signalee: '(c.signalee_le is not null or exists (select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive))',
+  archivee: '(c.archived_at is not null)',
+};
 
 /**
  * Le dossier « Le client a répondu », défini une fois : le client a écrit AU MOINS UNE FOIS dans ce fil, qu'il réponde à
@@ -1413,7 +1428,7 @@ export class PgInboxStore implements InboxStore {
     if (opts.signalees === true) {
       // Union des deux sources, le signalement manuel en premier : indexé (`conversations_signalees_main_idx`),
       // il se teste sans sous-requête et laisse court-circuiter le constat de l'analyse.
-      where.push(`(c.signalee_le is not null or exists (select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive))`);
+      where.push(STATUT_SQL.signalee);
     }
     if (opts.traitees === true) where.push('c.traitee_le is not null');
     if (opts.enAttente === true) where.push('c.en_attente_le is not null');
@@ -1497,17 +1512,14 @@ export class PgInboxStore implements InboxStore {
               -- ⚠️ Aucun accent grave dans ce commentaire : il vit DANS un gabarit TypeScript.
               coalesce(u.name, u.email) as assigned_name,
               (c.signalee_le is not null) as signalee_main,
-              (c.traitee_le is not null) as traitee,
-              (c.en_attente_le is not null) as en_attente,
+              ${STATUT_SQL.traitee} as traitee,
+              ${STATUT_SQL.en_attente} as en_attente,
               -- 🔴 urgente_le (migration 0216) est NOMMEE ici et dans le tri : la migration passe donc AVANT le
               -- deploiement, sans quoi cette liste rend 42703 et l Inbox entiere tombe a chaque rafraichissement.
-              (c.urgente_le is not null) as urgente,
-              -- Les memes conditions que les dossiers et leurs compteurs (compterConversations) : une etiquette qui
-              -- dirait autre chose que le dossier ou la ligne apparait serait un second avis.
-              (c.archived_at is null and ${A_TRAITER_SQL}) as a_traiter,
-              (c.signalee_le is not null or exists (
-                select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive)) as signalee,
-              (c.archived_at is not null) as archivee
+              ${STATUT_SQL.urgente} as urgente,
+              ${STATUT_SQL.a_traiter} as a_traiter,
+              ${STATUT_SQL.signalee} as signalee,
+              ${STATUT_SQL.archivee} as archivee
        from conversations c
        left join contacts ct on ct.id = c.contact_id
        left join users u on u.id = c.assigned_to
@@ -1653,8 +1665,7 @@ export class PgInboxStore implements InboxStore {
          count(*) filter (where c.archived_at is null and ${A_TRAITER_SQL} and ${UNREAD_SQL})::text as a_traiter_non_lues,
          count(*) filter (where c.archived_at is null and c.urgente_le is not null)::text as urgentes,
          count(*) filter (where c.archived_at is null and ${CLIENT_A_REPONDU_SQL})::text as repondues,
-         count(*) filter (where c.archived_at is null and (c.signalee_le is not null or exists (
-           select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive)))::text as signalees,
+         count(*) filter (where c.archived_at is null and ${STATUT_SQL.signalee})::text as signalees,
          count(*) filter (where c.archived_at is not null)::text as archivees,
          count(*) filter (where c.archived_at is null and c.traitee_le is not null)::text as traitees,
          count(*) filter (where c.archived_at is null and c.en_attente_le is not null)::text as en_attente,
@@ -2913,6 +2924,22 @@ export class PgInboxStore implements InboxStore {
       [tenantId, waId],
     );
     return res.rows[0]?.created_at ?? null;
+  }
+
+  /**
+   * Les statuts que porte la conversation de ce contact, ceux que la liste de l'Inbox affiche (`STATUT_SQL`), ou `null`
+   * s'il n'a aucune conversation : le champ système « Statut de la conversation » du bloc Condition, lu seulement quand
+   * un bloc ou le filtre d'une automation le teste.
+   */
+  async statutsDeLaConversation(tenantId: string, waId: string): Promise<StatutConversation[] | null> {
+    const res = await this.pool.query<Record<StatutConversation, boolean>>(
+      `select ${STATUTS_CONVERSATION.map((s) => `${STATUT_SQL[s]} as ${s}`).join(', ')}
+         from conversations c
+        where c.tenant_id = $1 and c.wa_id = $2`,
+      [tenantId, waId],
+    );
+    const ligne = res.rows[0];
+    return ligne ? STATUTS_CONVERSATION.filter((s) => ligne[s] === true) : null;
   }
 
   /**

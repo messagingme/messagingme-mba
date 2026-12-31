@@ -32,14 +32,15 @@ import {
   LONGUEUR_URL_FICHIER_MAX, MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
   VALEUR_CHAMP_RECETTE_MAX,
-  AIDE_ANALYSE_CONDITION, CHAMP_DERNIER_MESSAGE, CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, DUREE_CONDITION_MAX_JOURS, FAMILLES_CONDITION_MAX,
-  NOM_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_LANGUE, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON, OPERATEURS_TEXTE,
+  AIDE_ANALYSE_CONDITION, CHAMP_DERNIER_MESSAGE, CHAMP_LANGUE, CHAMP_PAYS, CHAMP_STATUT, CLAUSES_FAMILLE_MAX, DUREE_CONDITION_MAX_JOURS, FAMILLES_CONDITION_MAX,
+  NOM_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_LANGUE, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON, OPERATEURS_STATUT, OPERATEURS_TEXTE,
   PAYS_CONDITION_MAX, SORTIES_AGENT_MAX, LIEN_TEXTE_MAX,
   RCS_BOUTONS_AVEC_IMAGE_MAX, RCS_BOUTONS_MAX, RCS_IMAGE_URL_MAX, RCS_LIBELLE_MAX, RCS_TEXTE_AVEC_IMAGE_MAX, RCS_TEXTE_RECETTE_MAX,
 } from '../workflow/recette';
 import {
   creerScenario, lireScenarioEnLecture, remplacerScenario, renommerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
 } from '../workflow/scenarios-api';
+import { STATUTS_CONVERSATION } from '../../web/lib/partage/statuts-conversation';
 // L'autonomie des outils d'agent qui visent un scénario publié par Claude (B10, livraison 7g-3, relecture).
 import { autonomieApresPublication } from './outil-d-agent';
 
@@ -236,8 +237,11 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + `JSON ${OPERATEURS_JSON.join(', ')}; date ${OPERATEURS_DATE.join(', ')} (before and after: "valeur" "now" or "YYYY-MM-DDTHH:MM" in `
   + 'the workspace time zone; older_than and newer_than: "duree": { "valeur": a whole number from 1, "unite": minutes, hours or '
   + `days }, ${DUREE_CONDITION_MAX_JOURS} days at most); the system fields "${CHAMP_DERNIER_MESSAGE}" (the date operators), `
-  + `"${CHAMP_LANGUE}" (${OPERATEURS_LANGUE.join(', ')}; "valeur" a two-letter code) and "${CHAMP_PAYS}" (is_one_of, "valeurs": 1 to `
-  + `${PAYS_CONDITION_MAX} two-letter codes, from the contact's number). Or { "analyse": a field of the latest analysis, "operateur", `
+  + `"${CHAMP_LANGUE}" (${OPERATEURS_LANGUE.join(', ')}; "valeur" a two-letter code), "${CHAMP_PAYS}" (is_one_of, "valeurs": 1 to `
+  + `${PAYS_CONDITION_MAX} two-letter codes, from the contact's number) and "${CHAMP_STATUT}" (${OPERATEURS_STATUT.join(', ')}; "valeur" one of `
+  + `${STATUTS_CONVERSATION.join(', ')}: the Inbox statuses the conversation carries at that moment, several at once possible. Launched by a campaign, `
+  + `from the Inbox or by a link, the condition reads the status just before the launch; in a scenario started by a message of the `
+  + `contact, traitee and en_attente are already cleared by it, and a scenario does not act on a conversation the team holds). Or { "analyse": a field of the latest analysis, "operateur", `
   + `"valeur"? } (${AIDE_ANALYSE_CONDITION}), { "etiquette", "operateur": "has" or "not_has" }, { "jour": "is_weekday", `
   + '"is_weekend" or "is_one_of" with "jours": 0 (Sunday) to 6 }, { "heures_ouvrees": "within" or "outside" }, { "heure": "HH:MM", '
   + '"operateur": "before" or "after" }, { "coordonnees": "has_phone", "has_email" or "has_bsuid" }. A value is compared as '

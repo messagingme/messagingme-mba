@@ -3,6 +3,7 @@ import {
   evaluateConditionGroup, matchStringOp, parseInstant, weekdayInZone, minutesInZone, withinBusinessHours,
   type EvalContext, type Clause, type BusinessHours,
 } from '../src/workflow/conditions';
+import { STATUTS_CONVERSATION } from '../web/lib/partage/statuts-conversation';
 
 const PARIS = 'Europe/Paris';
 // Semaine type : Lun-Ven 09:00-18:00, week-end fermé.
@@ -336,7 +337,7 @@ describe('clause field sur la dernière analyse', () => {
  * valeur PRÉSENTE et valeur ABSENTE : absente (jamais chargée, jamais apprise, pas de numéro) veut dire vide, et une
  * condition ne doit jamais inventer une valeur à sa place.
  */
-describe('champs système : dernier message reçu, langue détectée, pays de l’indicatif', () => {
+describe('champs système : dernier message reçu, langue détectée, pays de l’indicatif, statut de la conversation', () => {
   const si = (c: Clause, over: Partial<EvalContext> = {}) => evaluateConditionGroup(grp([c]), ctx(over));
   // ctx().now = 2026-08-03T12:00:00Z
   const ilYA = (jours: number) => new Date(Date.parse('2026-08-03T12:00:00Z') - jours * 86_400_000).toISOString();
@@ -399,5 +400,44 @@ describe('champs système : dernier message reçu, langue détectée, pays de l�
     }
     // Une liste vide ne retient personne, comme « est un de ces jours » sans jour coché.
     expect(si({ kind: 'pays', op: 'is_one_of', values: [] }, { phone: '+33612345678' })).toBe(false);
+  });
+
+  it('statut de la conversation : « est » veut dire « porte ce statut », pour chacun des six', () => {
+    for (const statut of STATUTS_CONVERSATION) {
+      const autres = STATUTS_CONVERSATION.filter((s) => s !== statut);
+      expect(si({ kind: 'statut_conversation', op: 'is', value: statut }, { statutsConversation: [statut] }), statut).toBe(true);
+      expect(si({ kind: 'statut_conversation', op: 'is_not', value: statut }, { statutsConversation: [statut] }), statut).toBe(false);
+      expect(si({ kind: 'statut_conversation', op: 'is', value: statut }, { statutsConversation: autres }), statut).toBe(false);
+      expect(si({ kind: 'statut_conversation', op: 'is_not', value: statut }, { statutsConversation: autres }), statut).toBe(true);
+    }
+  });
+
+  it('deux statuts portés à la fois : « est » vrai pour l’un comme pour l’autre', () => {
+    const deux = { statutsConversation: ['a_traiter', 'urgente'] as const };
+    expect(si({ kind: 'statut_conversation', op: 'is', value: 'a_traiter' }, deux)).toBe(true);
+    expect(si({ kind: 'statut_conversation', op: 'is', value: 'urgente' }, deux)).toBe(true);
+    expect(si({ kind: 'statut_conversation', op: 'is_not', value: 'urgente' }, deux)).toBe(false);
+  });
+
+  it('aucun statut (pas de conversation) : « est » faux, « n’est pas » vrai', () => {
+    for (const statut of STATUTS_CONVERSATION) {
+      expect(si({ kind: 'statut_conversation', op: 'is', value: statut }, { statutsConversation: [] })).toBe(false);
+      expect(si({ kind: 'statut_conversation', op: 'is_not', value: statut }, { statutsConversation: [] })).toBe(true);
+    }
+  });
+
+  it('🔴 statuts INCONNUS (lecture en échec, ou non chargés) : la clause est fausse dans les DEUX sens', () => {
+    // « n'est pas En attente » sert à écarter : vrai sur une base en panne, il laisserait partir le message.
+    for (const absent of [{}, { statutsConversation: null }]) {
+      expect(si({ kind: 'statut_conversation', op: 'is', value: 'en_attente' }, absent)).toBe(false);
+      expect(si({ kind: 'statut_conversation', op: 'is_not', value: 'en_attente' }, absent)).toBe(false);
+    }
+  });
+
+  it('une valeur ou un opérateur hors liste rend faux, « n’est pas » compris', () => {
+    const c = (over: Record<string, unknown>) => ({ kind: 'statut_conversation', op: 'is_not', value: 'urgente', ...over }) as unknown as Clause;
+    expect(si(c({ value: 'perdue' }), { statutsConversation: [] })).toBe(false);
+    expect(si(c({ value: undefined }), { statutsConversation: [] })).toBe(false);
+    expect(si(c({ op: 'empty' }), { statutsConversation: [] })).toBe(false);
   });
 });

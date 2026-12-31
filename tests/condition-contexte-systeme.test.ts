@@ -2,21 +2,22 @@ import { describe, it, expect } from 'vitest';
 import { buildWorkflowRuntime } from '../src/workflow/wiring';
 import type { WorkflowExecutorDeps } from '../src/workflow/executor';
 import type { BesoinsContexte } from '../src/workflow/conditions';
+import type { StatutConversation } from '../web/lib/partage/statuts-conversation';
 import { offresToutOuvert, filiereApiSeule } from './gardes';
 
 /**
  * LE CONTEXTE D'UN CONTACT, VRAI CÂBLAGE (`buildEvalContext`, `src/workflow/wiring.ts`), POUR LES CHAMPS SYSTÈME (RC5).
  *
- * 🔴 CE QUI SE JOUE ICI EST UN COMPTE DE REQUÊTES. Le dernier message reçu et la langue détectée coûtent chacun une
- * lecture, sur le chemin de CHAQUE contact qui traverse une Condition : une campagne de 5 000 destinataires les
+ * 🔴 CE QUI SE JOUE ICI EST UN COMPTE DE REQUÊTES. Le dernier message reçu, la langue détectée et le statut de la conversation coûtent
+ * chacun une lecture, sur le chemin de CHAQUE contact qui traverse une Condition : une campagne de 5 000 destinataires les
  * paierait 5 000 fois. L'exécuteur ne les demande que si un bloc les teste (`tests/workflow-executor.test.ts`) ; ce
  * fichier montre l'autre moitié : une demande à `false` ne lit RIEN, et une lecture en panne rend un champ vide,
  * jamais une valeur inventée ni un contexte perdu.
  *
  * `buildWorkflowRuntime` se monte sans base (ses dépôts ne font que retenir le pool), comme dans
- * `tests/controle-du-fil-cablage.test.ts` : seuls la fiche, les réglages et les deux lectures parlent.
+ * `tests/controle-du-fil-cablage.test.ts` : seuls la fiche, les réglages et les trois lectures parlent.
  */
-function cablage(lectures: { recu?: () => Promise<Date | null>; langue?: () => Promise<string | null> } = {}) {
+function cablage(lectures: { recu?: () => Promise<Date | null>; langue?: () => Promise<string | null>; statuts?: () => Promise<StatutConversation[] | null> } = {}) {
   const appels: string[] = [];
   const inerte = {} as never;
   const { executor } = buildWorkflowRuntime({
@@ -28,6 +29,7 @@ function cablage(lectures: { recu?: () => Promise<Date | null>; langue?: () => P
     inboxStore: {
       derniereSaisieDuContact: async () => { appels.push('saisie'); return 'bonjour'; },
       dateDernierMessageRecu: async () => { appels.push('recu'); return (lectures.recu ?? (async () => new Date('2026-10-01T08:00:00Z')))(); },
+      statutsDeLaConversation: async () => { appels.push('statuts'); return (lectures.statuts ?? (async () => ['en_attente' as const]))(); },
     } as never,
     settingsStore: { horairesEffectifs: async () => ({ timezone: 'Europe/Paris', businessHours: {} }) } as never,
     workflowStore: inerte, metaCredentials: inerte, metaFactory: inerte, rcsProvider: 'fake', emailTemplates: inerte,
@@ -43,16 +45,17 @@ function cablage(lectures: { recu?: () => Promise<Date | null>; langue?: () => P
   return { evalContext, appels };
 }
 
-const RIEN: BesoinsContexte = { derniereSaisie: false, dernierMessageRecu: false, langueDetectee: false };
+const RIEN: BesoinsContexte = { derniereSaisie: false, dernierMessageRecu: false, langueDetectee: false, statutsConversation: false };
 
 describe('buildEvalContext : les champs système, lus seulement quand on les demande', () => {
-  it('🔴 rien de demandé : AUCUNE lecture, et les deux champs valent vide', async () => {
+  it('🔴 rien de demandé : AUCUNE lecture, et les trois champs valent vide', async () => {
     for (const besoins of [undefined, RIEN]) {
       const { evalContext, appels } = cablage();
       const ctx = await evalContext('t1', '33612345678', besoins);
       expect(appels).toEqual([]);
       expect(ctx?.dernierMessageRecu ?? null).toBeNull();
       expect(ctx?.langueDetectee ?? null).toBeNull();
+      expect(ctx?.statutsConversation ?? null).toBeNull();
     }
   });
 
@@ -68,18 +71,30 @@ describe('buildEvalContext : les champs système, lus seulement quand on les dem
     const ctxLangue = await langue.evalContext('t1', 'w', { ...RIEN, langueDetectee: true });
     expect(langue.appels).toEqual(['langue']);
     expect(ctxLangue?.langueDetectee).toBe('es');
+
+    const statuts = cablage();
+    const ctxStatuts = await statuts.evalContext('t1', 'w', { ...RIEN, statutsConversation: true });
+    expect(statuts.appels).toEqual(['statuts']);
+    expect(ctxStatuts?.statutsConversation).toEqual(['en_attente']);
   });
 
   it('🔴 une lecture en PANNE rend un champ vide, sans faire tomber le contexte (donc les autres conditions)', async () => {
     const { evalContext } = cablage({
       recu: async () => { throw new Error('base indisponible'); },
       langue: async () => { throw new Error('base indisponible'); },
+      statuts: async () => { throw new Error('base indisponible'); },
     });
-    const ctx = await evalContext('t1', 'w', { derniereSaisie: false, dernierMessageRecu: true, langueDetectee: true });
+    const ctx = await evalContext('t1', 'w', { derniereSaisie: false, dernierMessageRecu: true, langueDetectee: true, statutsConversation: true });
     expect(ctx).not.toBeNull();
     expect(ctx?.phone).toBe('+33612345678');
     expect(ctx?.dernierMessageRecu).toBeNull();
     expect(ctx?.langueDetectee).toBeNull();
+    expect(ctx?.statutsConversation).toBeNull();
+  });
+
+  it('🔴 un contact SANS conversation ne porte aucun statut (liste vide), ce qui n’est pas une lecture en panne', async () => {
+    const { evalContext } = cablage({ statuts: async () => null });
+    expect((await evalContext('t1', 'w', { ...RIEN, statutsConversation: true }))?.statutsConversation).toEqual([]);
   });
 
   it('un contact qui n’a jamais écrit : `null`, pas une date inventée', async () => {

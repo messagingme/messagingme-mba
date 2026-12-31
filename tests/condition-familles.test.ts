@@ -194,12 +194,13 @@ describe('🔴 chaque analyse serveur voit une branche `famille:<code>`', () => 
 
 describe('besoinsDesClauses : ce que le contexte doit charger', () => {
   it('rien pour des clauses ordinaires, et une clause malformée ne fait pas tomber la lecture', () => {
-    expect(besoinsDesClauses([{ kind: 'tag', op: 'has', tag: 'x' }, null, 'texte'])).toEqual({ dernierMessageRecu: false, langueDetectee: false });
+    expect(besoinsDesClauses([{ kind: 'tag', op: 'has', tag: 'x' }, null, 'texte'])).toEqual({ dernierMessageRecu: false, langueDetectee: false, statutsConversation: false });
   });
   it('chaque champ système qui coûte une requête est demandé par sa clause, et par elle seule', () => {
-    expect(besoinsDesClauses([{ kind: 'dernier_message_recu', op: 'empty' }])).toEqual({ dernierMessageRecu: true, langueDetectee: false });
-    expect(besoinsDesClauses([{ kind: 'langue_detectee', op: 'is', value: 'en' }])).toEqual({ dernierMessageRecu: false, langueDetectee: true });
+    expect(besoinsDesClauses([{ kind: 'dernier_message_recu', op: 'empty' }])).toEqual({ dernierMessageRecu: true, langueDetectee: false, statutsConversation: false });
+    expect(besoinsDesClauses([{ kind: 'langue_detectee', op: 'is', value: 'en' }])).toEqual({ dernierMessageRecu: false, langueDetectee: true, statutsConversation: false });
+    expect(besoinsDesClauses([{ kind: 'statut_conversation', op: 'is', value: 'en_attente' }])).toEqual({ dernierMessageRecu: false, langueDetectee: false, statutsConversation: true });
     // Le pays se lit sur le numéro déjà dans le contexte : aucune requête.
-    expect(besoinsDesClauses([{ kind: 'pays', op: 'is_one_of', values: ['FR'] }])).toEqual({ dernierMessageRecu: false, langueDetectee: false });
+    expect(besoinsDesClauses([{ kind: 'pays', op: 'is_one_of', values: ['FR'] }])).toEqual({ dernierMessageRecu: false, langueDetectee: false, statutsConversation: false });
   });
 });

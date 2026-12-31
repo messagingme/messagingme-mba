@@ -8,6 +8,7 @@ import { VALEUR_ACCEPTEE } from '../api/modele-envoi';
 import {
   MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE,
 } from '../../web/lib/partage/message-rapide';
+import { STATUTS_CONVERSATION } from '../../web/lib/partage/statuts-conversation';
 import { MAX_LIGNES_EXTRACTION } from '../../web/lib/partage/extraire-json';
 import { cheminValide, LONGUEUR_CHEMIN_MAX } from '../../web/lib/partage/chemin-json';
 import { MAX_DESTINATAIRES_EMAIL } from '../../web/lib/partage/blocs';
@@ -333,6 +334,7 @@ export const ATTRIBUTS_CONDITION = ['name', 'phone', 'bsuid'] as const;
 export const CHAMP_DERNIER_MESSAGE = 'systeme:dernier_message_recu';
 export const CHAMP_LANGUE = 'systeme:langue_detectee';
 export const CHAMP_PAYS = 'systeme:pays';
+export const CHAMP_STATUT = 'systeme:statut_conversation';
 /**
  * Les opérateurs d'une condition sur un champ, ceux que le panneau propose selon son type (`ClauseOperands`) : texte (et
  * adresse web), nombre, oui ou non, JSON, date. Un champ système a les siens.
@@ -343,6 +345,7 @@ export const OPERATEURS_OUI_NON = ['is_true', 'is_false'] as const;
 export const OPERATEURS_JSON = ['not_empty', 'empty', 'contains'] as const;
 export const OPERATEURS_DATE = ['after', 'before', 'older_than', 'newer_than', 'not_empty', 'empty'] as const;
 export const OPERATEURS_LANGUE = ['is', 'is_not', 'not_empty', 'empty'] as const;
+export const OPERATEURS_STATUT = ['is', 'is_not'] as const;
 /** Les opérateurs qu'une condition sur un champ peut porter, tous types confondus : le type se juge à la compilation. */
 const OPERATEURS_CHAMP: readonly string[] = [...new Set([...OPERATEURS_TEXTE, ...OPERATEURS_NOMBRE, ...OPERATEURS_OUI_NON, ...OPERATEURS_JSON, ...OPERATEURS_DATE])];
 /**
@@ -821,7 +824,14 @@ function lireClauseChamp(c: z.infer<typeof CLAUSE_CHAMP>, chemin: string): Lu<Cl
       if (valeur === undefined || !/^[a-z]{2}$/.test(valeur)) return refus(`${chemin}.valeur`, 'un code de langue à deux lettres minuscules (en, es)');
       return { ok: true, valeur: { champ, operateur: op, valeur } };
     }
-    if (champ !== CHAMP_DERNIER_MESSAGE) return refus(`${chemin}.champ`, `champ système inconnu (${CHAMP_DERNIER_MESSAGE}, ${CHAMP_LANGUE}, ${CHAMP_PAYS})`);
+    if (champ === CHAMP_STATUT) {
+      if (!(OPERATEURS_STATUT as readonly string[]).includes(op)) return refus(`${chemin}.operateur`, `valeur non admise (${OPERATEURS_STATUT.join(', ')})`);
+      const r = sans(['valeurs', 'duree']);
+      if (r) return r;
+      if (valeur === undefined || !(STATUTS_CONVERSATION as readonly string[]).includes(valeur)) return refus(`${chemin}.valeur`, `un statut de l’Inbox attendu : ${STATUTS_CONVERSATION.join(', ')}`);
+      return { ok: true, valeur: { champ, operateur: op, valeur } };
+    }
+    if (champ !== CHAMP_DERNIER_MESSAGE) return refus(`${chemin}.champ`, `champ système inconnu (${CHAMP_DERNIER_MESSAGE}, ${CHAMP_LANGUE}, ${CHAMP_PAYS}, ${CHAMP_STATUT})`);
     if (!(OPERATEURS_DATE as readonly string[]).includes(op)) return refus(`${chemin}.operateur`, `valeur non admise (${OPERATEURS_DATE.join(', ')})`);
   }
   if (!OPERATEURS_CHAMP.includes(op)) return refus(`${chemin}.operateur`, `valeur non admise (${OPERATEURS_CHAMP.join(', ')})`);
@@ -1266,9 +1276,9 @@ const boutonRcsDoc = z.union(rcsSuggestionSchema.options.map((o: z.ZodObject) =>
 /** Une condition (7g-9), telle que le contrat la décrit ; `lireClause` reste le seul juge. */
 const clauseDoc = z.union([
   z.strictObject({
-    champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe(`A field of the workspace, name, phone or bsuid, or a system field: ${CHAMP_DERNIER_MESSAGE}, ${CHAMP_LANGUE}, ${CHAMP_PAYS}.`),
-    operateur: z.string().describe(`By field type, as in the console: text ${OPERATEURS_TEXTE.join(', ')}; number ${OPERATEURS_NOMBRE.join(', ')}; yes/no ${OPERATEURS_OUI_NON.join(', ')}; JSON ${OPERATEURS_JSON.join(', ')}; date and ${CHAMP_DERNIER_MESSAGE} ${OPERATEURS_DATE.join(', ')}; ${CHAMP_LANGUE} ${OPERATEURS_LANGUE.join(', ')}; ${CHAMP_PAYS} is_one_of.`),
-    valeur: z.string().min(1).max(VALEUR_CHAMP_RECETTE_MAX).optional().describe('The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false.'),
+    champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe(`A field of the workspace, name, phone or bsuid, or a system field: ${CHAMP_DERNIER_MESSAGE}, ${CHAMP_LANGUE}, ${CHAMP_PAYS}, ${CHAMP_STATUT}.`),
+    operateur: z.string().describe(`By field type, as in the console: text ${OPERATEURS_TEXTE.join(', ')}; number ${OPERATEURS_NOMBRE.join(', ')}; yes/no ${OPERATEURS_OUI_NON.join(', ')}; JSON ${OPERATEURS_JSON.join(', ')}; date and ${CHAMP_DERNIER_MESSAGE} ${OPERATEURS_DATE.join(', ')}; ${CHAMP_LANGUE} ${OPERATEURS_LANGUE.join(', ')}; ${CHAMP_PAYS} is_one_of; ${CHAMP_STATUT} ${OPERATEURS_STATUT.join(', ')} (is: the conversation carries this status, among others).`),
+    valeur: z.string().min(1).max(VALEUR_CHAMP_RECETTE_MAX).optional().describe(`The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code; for the conversation status, one of ${STATUTS_CONVERSATION.join(', ')}. Absent for empty, not_empty, is_true, is_false.`),
     valeurs: z.array(z.string()).min(1).max(PAYS_CONDITION_MAX).optional().describe(`${CHAMP_PAYS} only: two-letter country codes (FR), from the contact's number.`),
     duree: z.strictObject({ valeur: z.number().int().min(1), unite: z.enum(UNITES_DUREE_CONDITION) }).optional()
       .describe(`older_than and newer_than only: ${DUREE_CONDITION_MAX_JOURS} days at most.`),

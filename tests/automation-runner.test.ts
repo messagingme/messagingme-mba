@@ -273,12 +273,12 @@ describe('runAutomations', () => {
       });
       expect(await runAutomations('t1', MSG, deps)).toBe(1);
       expect(trace.started).toHaveLength(1);
-      expect(besoins).toEqual([{ derniereSaisie: false, dernierMessageRecu: true, langueDetectee: false }]);
+      expect(besoins).toEqual([{ derniereSaisie: false, dernierMessageRecu: true, langueDetectee: false, statutsConversation: false }]);
 
       const sans: unknown[] = [];
       const ordinaire = make([withTag], { evalContext: async (_t, _w, b) => { sans.push(b); return ctx({ tags: ['vip'] }); } });
       await runAutomations('t1', MSG, ordinaire.deps);
-      expect(sans).toEqual([{ derniereSaisie: false, dernierMessageRecu: false, langueDetectee: false }]);
+      expect(sans).toEqual([{ derniereSaisie: false, dernierMessageRecu: false, langueDetectee: false, statutsConversation: false }]);
     });
   });
 

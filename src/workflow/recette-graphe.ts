@@ -15,7 +15,7 @@ import {
   type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
   SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, FICHIER_RECETTE, LIEN_RECETTE,
   type ClauseCondition, type EtapeAgent, type EtapeCondition, type FamilleCondition, ATTRIBUTS_CONDITION, CHAMP_DERNIER_MESSAGE,
-  CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON,
+  CHAMP_LANGUE, CHAMP_PAYS, CHAMP_STATUT, CLAUSES_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON,
   OPERATEURS_TEXTE, SORTIES_RESERVEES_AGENT,
 } from './recette';
 import { delaiSansReponseMs, emailRecipientsOf, QUESTION_UNITS, questionRows, sourceDuBlocJs, UNIT_MS, WAIT_MAX_MS, waitMode } from './engine';
@@ -528,6 +528,7 @@ function clauseDuMoteur(
   if (c.champ === CHAMP_DERNIER_MESSAGE) return ok(clauseDeDate('dernier_message_recu', null, c));
   if (c.champ === CHAMP_LANGUE) return ok({ kind: 'langue_detectee', op: c.operateur, ...(c.valeur !== undefined ? { value: c.valeur } : {}) });
   if (c.champ === CHAMP_PAYS) return ok({ kind: 'pays', op: 'is_one_of', values: c.valeurs });
+  if (c.champ === CHAMP_STATUT) return ok({ kind: 'statut_conversation', op: c.operateur, value: c.valeur });
   const attribut = (ATTRIBUTS_CONDITION as readonly string[]).includes(c.champ);
   if (!attribut && !refs.champs.has(c.champ)) return refus(`${chemin}.champ`, `aucun champ « ${c.champ} » dans cet espace (list_fields)`, 'field_unknown');
   if (!refs.typesChamps) return refus(`${chemin}.champ`, 'le type des champs de l’espace est inconnu : une condition sur un champ ne se juge pas', 'invalid_body');
@@ -1625,6 +1626,10 @@ function clauseDeRecette(brute: unknown): ClauseCondition | string {
       return v === null || (op !== 'is' && op !== 'is_not') ? 'une condition de langue illisible' : { champ: CHAMP_LANGUE, operateur: op, valeur: v };
     }
     case 'pays': return op === 'is_one_of' && Array.isArray(c.values) ? { champ: CHAMP_PAYS, operateur: op, valeurs: c.values as string[] } : 'une condition de pays illisible';
+    case 'statut_conversation': {
+      const v = texte(c.value);
+      return v === null || (op !== 'is' && op !== 'is_not') ? 'une condition de statut illisible' : { champ: CHAMP_STATUT, operateur: op, valeur: v };
+    }
     case 'field': {
       const cle = texte(c.key);
       if (cle === null || cle.trim() === '') return 'une condition sur un champ sans champ';

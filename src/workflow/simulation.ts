@@ -215,7 +215,8 @@ function effetDe(a: WorkflowAction, bloc?: WorkflowNode): EffetSimule {
 /**
  * Joue `graphe` depuis son entrée pour un contact fictif, en consommant `reponses` dans l'ordre à chaque attente.
  * `maintenant` et `fuseau` servent aux Conditions de date ; les heures ouvrées sont vides (une Condition sur elles
- * prend sa branche « fermé », la simulation ne connaît pas celles de l'espace) et le contact n'a jamais été analysé.
+ * prend sa branche « fermé », la simulation ne connaît pas celles de l'espace), le contact n'a jamais été analysé, et sa
+ * conversation ne porte aucun statut.
  * Le contact vient d'écrire au départ, sauf devant un scénario qui s'ouvre par un template (ci-dessous), et chaque
  * réponse fictive rouvre la fenêtre de 24 h ; une Attente ou une
  * échéance la fait courir : à la reprise, si elle est close, les messages de session sont retenus et la conversation
@@ -232,6 +233,8 @@ export function simulerParcours(
   const ctx: EvalContext = {
     fields: { ...(contact.champs ?? {}) }, tags: [...(contact.etiquettes ?? [])], optIn: 'opted_in', name: null, phone: null,
     bsuid: null, now: maintenant, timeZone: fuseau, businessHours: {}, derniereSaisie: null, analyse: null,
+    // Un contact fictif n'a pas de conversation : aucun statut, donc « n'est pas En attente » est vrai.
+    statutsConversation: [],
   };
   const parId = new Map(graphe.nodes.map((n) => [n.id, n]));
   const etapes: EtapeSimulee[] = [];

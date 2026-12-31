@@ -29,7 +29,7 @@ const CONSOLE: WorkflowGraph = {
     }),
     noeud('n2', 'question', { body: 'Votre ville ?', rows: [{ title: 'Paris' }, { title: 'Lyon', description: 'Rhône' }], champReponse: 'ville' }),
     noeud('n3', 'condition', {
-      familles: [{ code: 'f1', nom: 'Parisiens', groupe: { match: 'any', clauses: [{ kind: 'field', key: 'ville', op: 'equals', value: 'Paris', motDePasse: 'jamais-rendu' }] } }],
+      familles: [{ code: 'f1', nom: 'Parisiens', groupe: { match: 'any', clauses: [{ kind: 'field', key: 'ville', op: 'equals', value: 'Paris', motDePasse: 'jamais-rendu' }, { kind: 'statut_conversation', op: 'is_not', value: 'en_attente' }] } }],
     }),
     noeud('n4', 'aller_a', { cible: 'nod_t1_01JD7Z8Y9X0W1V2U3T4S5R6Q7Q', cibleLibelle: 'Menu, Question 2' }),
     noeud('n5', 'vers_mba'),
@@ -103,7 +103,7 @@ describe('get_scenario lit tout scénario (CSM, B10, livraison 7g-6)', () => {
     expect(bloc('n2').outputs).toEqual([{ output: 'row:1', label: 'Lyon', to: 'n3' }]);
     expect(bloc('n2').content).toMatchObject({ text: 'Votre ville ?', field: 'ville', rows: [{ title: 'Paris', description: null }, { title: 'Lyon', description: 'Rhône' }] });
     expect(bloc('n3').outputs).toEqual([{ output: 'famille:f1', label: 'Parisiens', to: 'n4' }, { output: 'false', label: 'Sinon', to: 'n5' }]);
-    expect(bloc('n3').content).toEqual({ families: [{ name: 'Parisiens', match: 'any', conditions: [{ kind: 'field', key: 'ville', op: 'equals', value: 'Paris' }] }] });
+    expect(bloc('n3').content).toEqual({ families: [{ name: 'Parisiens', match: 'any', conditions: [{ kind: 'field', key: 'ville', op: 'equals', value: 'Paris' }, { kind: 'statut_conversation', op: 'is_not', value: 'en_attente' }] }] });
     expect(bloc('n4').content).toEqual({ target_code: 'nod_t1_01JD7Z8Y9X0W1V2U3T4S5R6Q7Q', target: 'Menu, Question 2' });
     expect(bloc('n6')).toMatchObject({ content: { agent_id: 'a1', agent: 'Léa', outputs: [{ code: 'rdv', label: 'Rendez-vous pris' }] }, outputs: [{ output: 'sortie:rdv', label: 'Rendez-vous pris', to: 'n8' }] });
     expect(bloc('n7')).toMatchObject({

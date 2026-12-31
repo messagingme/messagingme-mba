@@ -8,6 +8,7 @@ import type { AnalyseDeFiche } from '../analysis/fiche';
 import { estCleFiltrable, evaluerFiltreFiche, texteDeLaCopie, type OperateurFicheSeul } from '../crm/filtre-fiche';
 import { champFiche } from '../crm/champs-fiche';
 import { paysDuNumero } from '../crm/phone';
+import { STATUTS_CONVERSATION, type StatutConversation } from '../../web/lib/partage/statuts-conversation';
 
 /** 0 = dimanche … 6 = samedi (convention getUTCDay / Intl). */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -37,7 +38,9 @@ export type Clause =
    */
   | { kind: 'dernier_message_recu'; op: DateTimeOp; value?: string; amount?: number; unit?: TimeUnit }
   | { kind: 'langue_detectee'; op: LangueOp; value?: string }
-  | { kind: 'pays'; op: 'is_one_of'; values: string[] };
+  | { kind: 'pays'; op: 'is_one_of'; values: string[] }
+  /** « est » = PORTE ce statut : les statuts de l'Inbox ne s'excluent pas tous. Une lecture, comme les deux premiers. */
+  | { kind: 'statut_conversation'; op: 'is' | 'is_not'; value: StatutConversation };
 
 export interface ConditionGroup { match: 'all' | 'any'; clauses: Clause[] }
 
@@ -80,6 +83,12 @@ export interface EvalContext {
    * détectée ». Chargée seulement si un bloc la teste ; absente ou jamais apprise = vide, jamais « français ».
    */
   langueDetectee?: string | null;
+  /**
+   * Les statuts que porte la conversation du contact, au sens de l'Inbox. Chargés seulement si un bloc les teste.
+   * 🔴 Une liste VIDE est une réponse (aucun statut, ou aucune conversation : « n'est pas » est vrai) ; absent ou `null`
+   * veut dire INCONNU (lecture en échec), et la clause est fausse dans les deux sens.
+   */
+  statutsConversation?: readonly StatutConversation[] | null;
   /**
    * La dernière analyse de la fiche (colonnes `analyse_*`, migration 0196), `null` si elle n'a jamais été analysée.
    * 🔴 Un membre SÉPARÉ de `fields`, jamais fusionné dedans : la fonction JS d'un scénario reçoit `fields`, et
@@ -191,12 +200,16 @@ export interface BesoinsContexte {
   derniereSaisie: boolean;
   dernierMessageRecu: boolean;
   langueDetectee: boolean;
+  statutsConversation: boolean;
 }
 
 /** Les champs système que ces clauses lisent. Lecture défensive : une clause est du JSON libre, `null` compris. */
-export function besoinsDesClauses(clauses: readonly unknown[]): Pick<BesoinsContexte, 'dernierMessageRecu' | 'langueDetectee'> {
+export function besoinsDesClauses(clauses: readonly unknown[]): Omit<BesoinsContexte, 'derniereSaisie'> {
   const kinds = new Set(clauses.map((c) => (c && typeof c === 'object' ? (c as { kind?: unknown }).kind : undefined)));
-  return { dernierMessageRecu: kinds.has('dernier_message_recu'), langueDetectee: kinds.has('langue_detectee') };
+  return {
+    dernierMessageRecu: kinds.has('dernier_message_recu'), langueDetectee: kinds.has('langue_detectee'),
+    statutsConversation: kinds.has('statut_conversation'),
+  };
 }
 
 function evaluateClause(c: Clause, ctx: EvalContext): boolean {
@@ -243,6 +256,14 @@ function evaluateClause(c: Clause, ctx: EvalContext): boolean {
       const pays = paysDuNumero(ctx.phone);
       const liste = Array.isArray(c.values) ? c.values.map((v) => String(v ?? '').trim().toUpperCase()) : [];
       return pays !== null && liste.includes(pays);
+    }
+    case 'statut_conversation': {
+      // « N'est pas En attente » sert surtout à écarter : sur des statuts inconnus ou une valeur hors liste, il serait
+      // vrai pour tout le monde. Faux donc, comme « est ».
+      if (!ctx.statutsConversation || !STATUTS_CONVERSATION.includes(c.value)) return false;
+      const porte = ctx.statutsConversation.includes(c.value);
+      if (c.op === 'is') return porte;
+      return c.op === 'is_not' && !porte;
     }
     case 'optin':
       return ctx.optIn === c.value;

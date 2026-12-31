@@ -415,9 +415,13 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     const langueDetectee = besoins?.langueDetectee
       ? await contactStore.langueDetecteeParWaId(tenant, waId).catch(() => null)
       : null;
+    // Sans conversation (`null` du magasin), aucun statut : une liste vide. `null` ici ne dit que la lecture en échec.
+    const statutsConversation = besoins?.statutsConversation
+      ? await inboxStore.statutsDeLaConversation(tenant, waId).then((s) => s ?? []).catch(() => null)
+      : null;
     return {
       ...state, now: new Date(), timeZone: horaires.timezone, businessHours: horaires.businessHours, derniereSaisie,
-      dernierMessageRecu: dernierRecu ? dernierRecu.toISOString() : null, langueDetectee,
+      dernierMessageRecu: dernierRecu ? dernierRecu.toISOString() : null, langueDetectee, statutsConversation,
     };
   };
 

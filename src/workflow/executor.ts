@@ -750,6 +750,11 @@ export function restToState(rest: WalkRest, now: number): RunState {
   return { currentNode: null, status: 'done' };
 }
 
+/** Les champs système que les Conditions d'un graphe testent, dans n'importe laquelle de leurs familles. */
+function besoinsDesConditions(graph: WorkflowGraph): ReturnType<typeof besoinsDesClauses> {
+  return besoinsDesClauses(graph.nodes.filter((n) => n.type === 'condition').flatMap((n) => clausesDuBloc(n.data)));
+}
+
 /**
  * Orchestre l'exécution d'un workflow : applique les actions du moteur pur et persiste l'état du run. IO
  * injectée -> testable sans base ni réseau. `runFrom` démarre un run pour un contact, `advance` fait avancer
@@ -786,10 +791,10 @@ export class WorkflowExecutor {
       || (n.type === 'wait' && waitMode(n) !== 'delai'));
     if (!needsCtx) return undefined;
     // Une requête de plus seulement si un bloc réclame la dernière saisie, ou si une Condition teste le dernier
-    // message reçu ou la langue détectée (champs système, RC5), dans n'importe laquelle de ses familles.
+    // message reçu, la langue détectée ou le statut de la conversation (champs système), dans n'importe laquelle de ses familles.
     const besoins: BesoinsContexte = {
       derniereSaisie: graph.nodes.some((n) => valeurDynamique(n) === 'derniere_saisie'),
-      ...besoinsDesClauses(graph.nodes.filter((n) => n.type === 'condition').flatMap((n) => clausesDuBloc(n.data))),
+      ...besoinsDesConditions(graph),
     };
     try {
       const ctx = (await this.deps.evalContext(tenantId, waId, besoins)) ?? undefined;
@@ -2137,6 +2142,14 @@ export class WorkflowExecutor {
     // ordinaire (`non`) : un mot-clé écraserait l'opérateur qui répond. Gardé dans les deux sens par
     // `tests/workflow-lancements.test.ts`. `sauf_operateur` (la publicité, le widget) : le clic du client reprend
     // le fil à l'agent de Meta, jamais à un opérateur qui le tient ; c'est le client qui déclenche, pas l'équipe.
+    /**
+     * 🔴 LE STATUT DE LA CONVERSATION SE LIT AVANT LA REPRISE : elle lève « En attente » et sort la conversation d'« À
+     * traiter », donc une Condition qui écarte ces contacts les laisserait tous passer, modèle facturé compris. Rien
+     * d'autre du contexte ne dépend de la reprise (la fiche, les réglages, les messages). Seulement si le graphe teste ce
+     * critère : ailleurs, ni l'ordre ni le nombre de lectures ne bougent.
+     */
+    const contexteAvantReprise = politique.reprise !== 'non' && besoinsDesConditions(graph).statutsConversation;
+    const ctxAvant = contexteAvantReprise ? await this.buildCtx(tenantId, contact.waId, graph) : undefined;
     if (politique.reprise !== 'non') {
       const reprise = await this.deps.reclaimControl(tenantId, contact.waId, { saufOperateur: politique.reprise === 'sauf_operateur' });
       if (reprise === 'operateur') {
@@ -2169,7 +2182,7 @@ export class WorkflowExecutor {
       // supprimé depuis.
       return 'le bloc de départ n’existe plus dans le scénario';
     }
-    const ctx = await this.buildCtx(tenantId, contact.waId, graph);
+    const ctx = contexteAvantReprise ? ctxAvant : await this.buildCtx(tenantId, contact.waId, graph);
     // `sendKey` aléatoire : le run n'existe pas encore en base. Ce qui protège d'un double envoi ici, c'est le
     // claim atomique du destinataire côté campagne, pas l'idempotence RBM.
     const { actions: marchees, rest, canal: apresWalk } = await this.walkResolved(tenantId, contact.waId, graph, startNodeId, ctx, opts.politique.publieLesEtiquettes, randomUUID(),
