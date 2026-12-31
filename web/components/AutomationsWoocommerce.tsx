@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, Fragment } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
 import { cardCls } from '@/lib/ui';
 import { formatDate } from '@/lib/day';
@@ -11,6 +11,7 @@ import { CaseAttestationShopify } from '@/components/ShopifyBrancher';
 import { Squelette } from '@/components/Squelette';
 import { TemplateBodyText } from '@/components/WhatsAppPreview';
 import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
+import { LibelleDAccordeon } from '@/components/AccordeonDeLigne';
 import { routeInconnue } from '@/lib/canaux-services';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -108,6 +109,13 @@ export function AutomationsWoocommerce({ tenantId }: { tenantId: string }) {
 
   // L'attestation vaut pour CETTE boutique : celle d'une autre adresse (l'espace a changé de boutique) est à redonner.
   const attestee = vue.attestation?.coche === true && (vue.attestation.adresse === null || vue.attestation.adresse === b.adresse);
+  const fermerScenario = (): void => { setOuvert(null); void recharger(); };
+  /** Le lien d'une ligne ouvre son scénario, et le referme s'il est déjà ouvert. */
+  const basculerScenario = (workflowId: string): void => { if (ouvert === workflowId) fermerScenario(); else setOuvert(workflowId); };
+  const scenarioOuvert = ouvert === null ? null
+    : <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={fermerScenario} />;
+  const ligneOuverte = vue.lignes.some((x) => x.workflowId === ouvert);
+
   return (
     <section className={cardCls} data-testid="automations-woocommerce">
       <p className="mb-3 text-sm text-ink-500" data-testid="automations-woocommerce-boutique">{b.nom ?? b.adresse}</p>
@@ -143,7 +151,8 @@ export function AutomationsWoocommerce({ tenantId }: { tenantId: string }) {
             const allumee = l?.actif === true;
             const nom = t(...LIBELLES_AUTOMATIONS_WOO[e]);
             return (
-              <li key={e} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.wooAutomation(e)}>
+              <Fragment key={e}>
+              <li className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.wooAutomation(e)}>
                 <Toggle checked={allumee} onChange={() => void regler(e, !allumee)} disabled={enCours !== null} libelle={nom} testid={`automations-woocommerce-interrupteur-${e}`} />
                 {l === undefined ? (
                   <>
@@ -154,7 +163,7 @@ export function AutomationsWoocommerce({ tenantId }: { tenantId: string }) {
                   <span className="group relative flex flex-wrap items-center">
                     <Link
                       href={`/workflows?open=${encodeURIComponent(l.workflowId)}`} className="flex flex-wrap items-center gap-3 rounded-controle"
-                      onClick={(ev) => { if (clicSurPlace(ev)) setOuvert(l.workflowId); }} data-testid={`automations-woocommerce-ligne-${e}`}
+                      onClick={(ev) => { if (clicSurPlace(ev)) basculerScenario(l.workflowId); }} data-testid={`automations-woocommerce-ligne-${e}`}
                       {...(l.apercu ? { 'aria-describedby': `automations-woocommerce-apercu-${e}` } : {})}
                     >
                       <span className="font-medium text-ink-900 group-hover:underline">{nom}</span>
@@ -180,19 +189,22 @@ export function AutomationsWoocommerce({ tenantId }: { tenantId: string }) {
                 {l !== undefined && (
                   <Link
                     href={`/workflows?open=${encodeURIComponent(l.workflowId)}`} className="ml-auto text-brand-600 hover:underline"
-                    onClick={(ev) => { if (clicSurPlace(ev)) setOuvert(l.workflowId); }} data-testid={`automations-woocommerce-ouvrir-${e}`}
+                    onClick={(ev) => { if (clicSurPlace(ev)) basculerScenario(l.workflowId); }} data-testid={`automations-woocommerce-ouvrir-${e}`}
+                    aria-expanded={ouvert === l.workflowId}
                   >
-                    {t('Ouvrir le scénario', 'Open the scenario')}
+                    <LibelleDAccordeon ouvert={ouvert === l.workflowId} ouvrir={t('Ouvrir le scénario', 'Open the scenario')} fermer={t('Fermer le scénario', 'Close the scenario')} />
                   </Link>
                 )}
                 {erreur?.ou === e && <p className="basis-full text-sm text-danger" data-testid="automations-woocommerce-erreur">{erreur.texte}</p>}
               </li>
+              {/* L'accordéon : le scénario de la ligne, juste sous elle (2026-12-31). */}
+              {l !== undefined && ouvert === l.workflowId && <li className="p-2" data-testid={`automations-woocommerce-accordeon-${e}`}>{scenarioOuvert}</li>}
+              </Fragment>
             );
           })}
         </ul>
-        {ouvert !== null && (
-          <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={() => { setOuvert(null); void recharger(); }} />
-        )}
+        {/* Le repli : un scénario ouvert dont la ligne n'est pas (encore) dans la liste se montre quand même. */}
+        {scenarioOuvert !== null && !ligneOuverte && <div className="mt-4">{scenarioOuvert}</div>}
       </div>
     </section>
   );

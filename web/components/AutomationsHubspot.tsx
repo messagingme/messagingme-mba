@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, Fragment } from 'react';
 import { useT, useTEcranTiers } from '@/lib/i18n';
 import { cardCls, inputCls, inputClsAuto } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
@@ -10,6 +10,7 @@ import { Toggle } from '@/components/Toggle';
 import { Squelette } from '@/components/Squelette';
 import { useConfirmation } from '@/components/Confirmation';
 import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
+import { LibelleDAccordeon } from '@/components/AccordeonDeLigne';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
 import { routeInconnue } from '@/lib/canaux-services';
 import { NON_ENREGISTRE } from '@/lib/api-csm';
@@ -227,6 +228,11 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
 
   const lus = { pipelines: Array.isArray(etapes) ? etapes : null, champs: Array.isArray(champs) ? champs : null };
   const fermer = (): void => setAjout(null);
+  const fermerScenario = (): void => { setOuvert(null); void recharger(); };
+  /** Le lien d'une ligne ouvre son scénario, et le referme s'il est déjà ouvert. */
+  const basculerScenario = (workflowId: string): void => { if (ouvert === workflowId) fermerScenario(); else setOuvert(workflowId); };
+  const scenarioOuvert = ouvert === null ? null
+    : <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={fermerScenario} />;
 
   return (
     <section className={cardCls} data-testid="automations-hubspot" {...(ajout !== null ? { [NON_ENREGISTRE]: 'oui' } : {})}>
@@ -251,7 +257,8 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
                   const etat = etatDeLaLigne(l);
                   const libelle = libelleDeLaLigne(l, lus, t);
                   return (
-                    <li key={l.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.hubspotAutomation(l.id)}>
+                    <Fragment key={l.id}>
+                    <li className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.hubspotAutomation(l.id)}>
                       <Toggle
                         checked={l.actif} onChange={() => void basculer(l)} disabled={occupe}
                         libelle={libelle} testid={`automations-hubspot-interrupteur-${l.id}`}
@@ -262,10 +269,10 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
                       </span>
                       <Link
                         href={`/workflows?open=${encodeURIComponent(l.workflowId)}`} className="ml-auto text-brand-600 hover:underline"
-                        onClick={(ev) => { if (clicSurPlace(ev)) setOuvert(l.workflowId); }}
-                        data-testid={`automations-hubspot-ouvrir-${l.id}`}
+                        onClick={(ev) => { if (clicSurPlace(ev)) basculerScenario(l.workflowId); }}
+                        data-testid={`automations-hubspot-ouvrir-${l.id}`} aria-expanded={ouvert === l.workflowId}
                       >
-                        {t('Ouvrir le scénario', 'Open the scenario')}
+                        <LibelleDAccordeon ouvert={ouvert === l.workflowId} ouvrir={t('Ouvrir le scénario', 'Open the scenario')} fermer={t('Fermer le scénario', 'Close the scenario')} />
                       </Link>
                       <button
                         type="button" onClick={() => void supprimer(l)} disabled={occupe}
@@ -274,6 +281,9 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
                         {t('Supprimer', 'Delete')}
                       </button>
                     </li>
+                    {/* L'accordéon : le scénario de la ligne, juste sous elle (2026-12-31). */}
+                    {ouvert === l.workflowId && <li className="p-2" data-testid={`automations-hubspot-accordeon-${l.id}`}>{scenarioOuvert}</li>}
+                    </Fragment>
                   );
                 })}
               </ul>
@@ -296,9 +306,8 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
         );
       })}
       {erreur && <p className="mt-3 text-sm text-danger" data-testid="automations-hubspot-erreur">{erreur}</p>}
-      {ouvert !== null && (
-        <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={() => { setOuvert(null); void recharger(); }} />
-      )}
+      {/* Le repli : un scénario ouvert dont la ligne n'est pas (encore) dans la liste se montre quand même. */}
+      {ouvert !== null && !lignes.some((x) => x.workflowId === ouvert) && <div className="mt-4">{scenarioOuvert}</div>}
     </section>
   );
 }

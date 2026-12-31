@@ -628,18 +628,43 @@ test.describe('Scénario > Automation > Shopify : les automations de la boutique
     await expect(page).toHaveURL(/\/automations\/shopify$/);
   });
 
-  test('🔴 « Ouvrir le scénario » le déplie sous la liste, un seul à la fois ; « Fermer » le replie ; l’adresse reste pour un nouvel onglet', async ({ page }) => {
+  test('🔴 « Ouvrir le scénario » le déplie en accordéon sous sa ligne, un seul à la fois ; le bandeau, le pied et le lien le referment ; l’adresse reste pour un nouvel onglet', async ({ page }) => {
     await monter(page, { ecran: PAGE, etat: { ...RELANCE_ACTIVE, attestation: ATTESTEE } });
     const section = page.getByTestId('automations-shopify');
-    await expect(section.getByTestId('automations-shopify-ouvrir-order_paid')).toHaveAttribute('href', '/workflows?open=wf-order_paid');
-    await section.getByTestId('automations-shopify-ouvrir-order_paid').click();
+    const lien = section.getByTestId('automations-shopify-ouvrir-order_paid');
+    const cadre = page.getByTestId('scenario-ouvert-cadre');
+    await expect(lien).toHaveAttribute('href', '/workflows?open=wf-order_paid');
+    await expect(lien).toHaveAttribute('aria-expanded', 'false');
+    await expect(lien).toHaveText('Ouvrir le scénario');
+    await lien.click();
     await expect(page.getByTestId('scenario-ouvert-nom')).toHaveText('Scénario wf-order_paid');
     await expect(page.getByTestId('scenario-ouvert').locator('.react-flow__node')).toHaveCount(1);
+    await expect(lien).toHaveAttribute('aria-expanded', 'true');
+    await expect(lien).toHaveText('Fermer le scénario');
+    // Juste sous SA ligne (Julien, 2026-12-31) : son voisin suivant dans la liste, et la ligne d'après repoussée sous lui.
+    await expect(section.locator('[data-testid="automations-shopify-order_paid"] + li')).toHaveAttribute('data-testid', 'automations-shopify-accordeon-order_paid');
+    // Les deux positions dans le MÊME relevé : l'écran descend en douceur vers le cadre, deux relevés à la suite tomberaient en plein mouvement.
+    await expect.poll(() => page.evaluate(() => {
+      const bas = document.querySelector('[data-testid="scenario-ouvert-cadre"]')?.getBoundingClientRect().bottom;
+      const haut = document.querySelector('[data-testid="automations-shopify-order_fulfilled"]')?.getBoundingClientRect().top;
+      return bas !== undefined && haut !== undefined && haut >= bas;
+    })).toBe(true);
+    // Un seul à la fois : ouvrir une autre ligne replie celle-ci.
     await section.getByTestId('automations-shopify-ouvrir-checkout_abandoned').click();
     await expect(page.getByTestId('scenario-ouvert-nom')).toHaveText('Scénario wf-checkout_abandoned');
     await expect(page.getByTestId('scenario-ouvert')).toHaveCount(1);
+    await expect(lien).toHaveAttribute('aria-expanded', 'false');
+    await expect(section.locator('[data-testid="automations-shopify-checkout_abandoned"] + li')).toHaveAttribute('data-testid', 'automations-shopify-accordeon-checkout_abandoned');
+    // Trois façons de le refermer : le bouton du bandeau, celui du pied, et le lien de la ligne.
     await page.getByTestId('scenario-ouvert-fermer').click();
-    await expect(page.getByTestId('scenario-ouvert')).toHaveCount(0);
+    await expect(cadre).toHaveCount(0);
+    await lien.click();
+    await page.getByTestId('scenario-ouvert-fermer-pied').click();
+    await expect(cadre).toHaveCount(0);
+    await lien.click();
+    await expect(page.getByTestId('scenario-ouvert-nom')).toHaveText('Scénario wf-order_paid');
+    await lien.click();
+    await expect(cadre).toHaveCount(0);
     await expect(page).toHaveURL(/\/automations\/shopify$/);
   });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
 import { cardCls, inputClsAuto } from '@/lib/ui';
 import { formatDate } from '@/lib/day';
@@ -13,6 +13,7 @@ import { TemplateBodyText } from '@/components/WhatsAppPreview';
 import { routeInconnue } from '@/lib/canaux-services';
 import { listAgents, type AgentResume } from '@/lib/api-agent';
 import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
+import { LibelleDAccordeon } from '@/components/AccordeonDeLigne';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import {
@@ -205,7 +206,7 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
   const [agents, setAgents] = useState<AgentResume[] | null>(null);
   /** Le choix de l'agent ouvert par l'interrupteur de la relance avec agent, avant d'allumer. */
   const [choixOuvert, setChoixOuvert] = useState(false);
-  /** Le scénario déplié sous la liste (2026-11-20) : un seul à la fois ; `null` replié. */
+  /** Le scénario déplié sous sa ligne, en accordéon (2026-12-31 ; sous la liste depuis le 2026-11-20) : un seul à la fois ; `null` replié. */
   const [ouvert, setOuvert] = useState<string | null>(null);
 
   const recharger = useCallback(() => lireShopify(tenantId).then((v) => setVue(v ?? 'panne')).catch(() => setVue('panne')), [tenantId]);
@@ -247,11 +248,12 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
       const r = await reglerLigneShopify(tenantId, e, corps);
       setChoixOuvert(false);
       if (autreAllumee && autre !== null) setRemplacee({ evenement: e, eteinte: autre });
-      // Le premier allumage crée le scénario et le DÉPLIE sous la liste (spec § 2.1, sur place depuis le 2026-11-20) : son
-      // premier bloc attend son message. Pas celui de la relance avec agent : son scénario naît complet.
+      // Le premier allumage crée le scénario et le DÉPLIE sous sa ligne (spec § 2.1, sur place depuis le 2026-11-20) : son
+      // premier bloc attend son message. Pas celui de la relance avec agent : son scénario naît complet. Après la
+      // relecture : la ligne existe alors, et l'accordéon s'ouvre sous elle du premier coup.
       const workflowId = (r?.ligne as { workflowId?: unknown } | null | undefined)?.workflowId;
-      if (premierAllumage && e !== LIGNE_PANIER_AGENT && !autreAllumee && typeof workflowId === 'string') setOuvert(workflowId);
       await recharger();
+      if (premierAllumage && e !== LIGNE_PANIER_AGENT && !autreAllumee && typeof workflowId === 'string') setOuvert(workflowId);
     } catch (err: unknown) {
       setErreur({
         evenement: e,
@@ -263,6 +265,12 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
       setEnCours(null);
     }
   };
+
+  const fermerScenario = (): void => { setOuvert(null); void recharger(); };
+  /** Le lien d'une ligne ouvre son scénario, et le referme s'il est déjà ouvert. */
+  const basculerScenario = (workflowId: string): void => { if (ouvert === workflowId) fermerScenario(); else setOuvert(workflowId); };
+  const scenarioOuvert = ouvert === null ? null
+    : <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={fermerScenario} />;
 
   const delaiPanier = b.delaiPanierMinutes ?? DELAI_PANIER_DEFAUT;
   // Un délai réglé par Claude Code hors des propositions (90 min) reste choisi, à sa place.
@@ -300,7 +308,8 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                 void regler(e, { actif: !allumee });
               };
               return (
-                <li key={e} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.shopifyAutomation(e)}>
+                <Fragment key={e}>
+                <li className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.shopifyAutomation(e)}>
                   <Toggle
                     checked={allumee} onChange={basculer} disabled={enCours !== null || sansAgent || (avecAgent && !allumee && agents === null)}
                     libelle={nom} testid={`automations-shopify-interrupteur-${e}`}
@@ -314,7 +323,7 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                     <span className="group relative flex flex-wrap items-center">
                       <Link
                         href={`/workflows?open=${encodeURIComponent(l.workflowId)}`} className="flex flex-wrap items-center gap-3 rounded-controle"
-                        onClick={(ev) => { if (clicSurPlace(ev)) setOuvert(l.workflowId); }}
+                        onClick={(ev) => { if (clicSurPlace(ev)) basculerScenario(l.workflowId); }}
                         data-testid={`automations-shopify-ligne-${e}`}
                         {...(l.apercu ? { 'aria-describedby': `automations-shopify-apercu-${e}` } : {})}
                       >
@@ -341,10 +350,10 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                   {l !== undefined && (
                     <Link
                       href={`/workflows?open=${encodeURIComponent(l.workflowId)}`} className="ml-auto text-brand-600 hover:underline"
-                      onClick={(ev) => { if (clicSurPlace(ev)) setOuvert(l.workflowId); }}
-                      data-testid={`automations-shopify-ouvrir-${e}`}
+                      onClick={(ev) => { if (clicSurPlace(ev)) basculerScenario(l.workflowId); }}
+                      data-testid={`automations-shopify-ouvrir-${e}`} aria-expanded={ouvert === l.workflowId}
                     >
-                      {t('Ouvrir le scénario', 'Open the scenario')}
+                      <LibelleDAccordeon ouvert={ouvert === l.workflowId} ouvrir={t('Ouvrir le scénario', 'Open the scenario')} fermer={t('Fermer le scénario', 'Close the scenario')} />
                     </Link>
                   )}
                   {avecAgent && sansAgent && (
@@ -383,12 +392,14 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                     <p className="basis-full text-sm text-danger" data-testid="automations-shopify-erreur">{erreur.texte}</p>
                   )}
                 </li>
+                {/* L'accordéon : le scénario de la ligne, juste sous elle ; les suivantes sont repoussées plus bas. */}
+                {l !== undefined && ouvert === l.workflowId && <li className="p-2" data-testid={`automations-shopify-accordeon-${e}`}>{scenarioOuvert}</li>}
+                </Fragment>
               );
             })}
           </ul>
-          {ouvert !== null && (
-            <ScenarioDeLAutomation key={ouvert} tenantId={tenantId} workflowId={ouvert} onFermer={() => { setOuvert(null); void recharger(); }} />
-          )}
+          {/* Le repli : un scénario ouvert dont la ligne n'est pas (encore) dans la liste se montre quand même. */}
+          {ouvert !== null && !vue.lignes.some((x) => x.workflowId === ouvert) && <div className="mt-4">{scenarioOuvert}</div>}
         </div>
       )}
     </section>

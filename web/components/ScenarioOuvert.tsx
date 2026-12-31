@@ -12,7 +12,7 @@ import { useOffre } from '@/lib/use-offre';
 import { listRequetes, type RequeteApi } from '@/lib/api-agent-requetes';
 import { listSources } from '@/lib/api-agent-sources';
 import { useT } from '@/lib/i18n';
-import { Bouton } from '@/components/Bouton';
+import { AccordeonDeLigne } from '@/components/AccordeonDeLigne';
 import { Squelette } from '@/components/Squelette';
 import { useTestDeScenario } from '@/components/TestDeScenario';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
@@ -121,9 +121,10 @@ export function ScenarioOuvert({ tenantId, workflow, departs, entete, plein = fa
 }
 
 /**
- * LE SCÉNARIO D'UNE AUTOMATION, DÉPLIÉ SOUS SA LISTE (Shopify et HubSpot, Julien, 2026-11-20) : ouvert par son identifiant
- * (la route le rend quel que soit son rayon), avec son nom et « Fermer », qui le replie. Une seule automation dépliée à la
- * fois : l'appelant passe la clé de celle qu'il montre.
+ * LE SCÉNARIO D'UNE AUTOMATION, DÉPLIÉ SOUS SA LIGNE (Shopify, HubSpot et WooCommerce ; sous la liste entière du
+ * 2026-11-20 au 2026-12-31) : ouvert par son identifiant (la route le rend quel que soit son rayon), dans le cadre
+ * d'accordéon, avec son nom et ses deux « Fermer ». Une seule automation dépliée à la fois : l'appelant passe la clé de
+ * celle qu'il montre, et la rend dans un `<li>` juste après celui de sa ligne.
  */
 export function ScenarioDeLAutomation({ tenantId, workflowId, onFermer }: {
   tenantId: string;
@@ -152,30 +153,16 @@ export function ScenarioDeLAutomation({ tenantId, workflowId, onFermer }: {
     titre.current?.focus({ preventScroll: true });
   }, [charge]);
 
-  const fermer = (
-    <Bouton type="button" variante="secondaire" taille="petite" onClick={onFermer} data-testid="scenario-ouvert-fermer">
-      {t('Fermer', 'Close')}
-    </Bouton>
-  );
-  if (lu === 'lecture') return <div className="mt-4"><Squelette forme="lignes" /></div>;
-  if (typeof lu === 'string') {
-    return (
-      <div className="mt-4 flex items-center justify-between gap-3 rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700" data-testid="scenario-ouvert-erreur">
-        {lu}{fermer}
-      </div>
-    );
-  }
+  // Le cadre est là dès le clic, avec ses deux « Fermer » : une lecture lente ou ratée se referme comme le reste.
   return (
-    <div className="mt-4">
-      <ScenarioOuvert
-        tenantId={tenantId} workflow={lu.workflow} departs={lu.departs}
-        entete={(
-          <div className="flex items-center justify-between gap-3">
-            <h2 ref={titre} tabIndex={-1} className="scroll-mt-4 text-base font-semibold text-ink-900 outline-none" data-testid="scenario-ouvert-nom">{lu.workflow.name}</h2>
-            {fermer}
-          </div>
-        )}
-      />
-    </div>
+    <AccordeonDeLigne
+      prefixe="scenario-ouvert" refTitre={titre} onFermer={onFermer}
+      titre={typeof lu === 'object' ? lu.workflow.name : t('Scénario', 'Scenario')}
+    >
+      {lu === 'lecture' ? <Squelette forme="lignes" />
+        : typeof lu === 'string' ? (
+          <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700" data-testid="scenario-ouvert-erreur">{lu}</p>
+        ) : <ScenarioOuvert tenantId={tenantId} workflow={lu.workflow} departs={lu.departs} entete={null} />}
+    </AccordeonDeLigne>
   );
 }

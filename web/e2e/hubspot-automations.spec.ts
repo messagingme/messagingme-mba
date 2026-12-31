@@ -166,6 +166,21 @@ test.describe('Automation > HubSpot : les automations que HubSpot lance (menu «
     expect(trace.appelsEtapes).toBe(1);
   });
 
+  test('🔴 « Ouvrir le scénario » le déplie en accordéon sous sa ligne, et le lien le referme (Julien, 2026-12-31)', async ({ page }) => {
+    await monter(page);
+    const section = page.getByTestId('automations-hubspot');
+    const lien = section.getByTestId('automations-hubspot-ouvrir-e1');
+    await expect(lien).toHaveAttribute('aria-expanded', 'false');
+    await lien.click();
+    await expect(page.getByTestId('scenario-ouvert-nom')).toHaveText('Scénario wf-e1');
+    await expect(section.locator('[data-testid="automations-hubspot-ligne-e1"] + li')).toHaveAttribute('data-testid', 'automations-hubspot-accordeon-e1');
+    await expect(lien).toHaveAttribute('aria-expanded', 'true');
+    await expect(lien).toHaveText('Fermer le scénario');
+    await lien.click();
+    await expect(page.getByTestId('scenario-ouvert-cadre')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/automations\/hubspot$/);
+  });
+
   test('🔴 « Ajouter » un rendez-vous : seuls les champs « date et heure » importés de HubSpot ; le POST porte le champ, le sens et le délai en minutes', async ({ page }) => {
     const trace = await monter(page, { etat: { connecte: true, lignes: [] } });
     await page.getByTestId('automations-hubspot-ajouter-rdv').click();
