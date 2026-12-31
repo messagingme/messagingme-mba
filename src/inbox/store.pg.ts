@@ -337,6 +337,13 @@ export const A_TRAITER_SQL = `((${ATTEND_UN_MESSAGE_SQL}) or (c.email_a_traiter_
 export type RefusEnAttente = 'client_a_ecrit' | 'archivee';
 
 /**
+ * Combien de secondes une dernière activité du contact que son message ne suit pas encore se lit comme un message EN
+ * COURS D'ÉCRITURE (`refusEnAttenteSql`). L'intervalle réel est de quelques millisecondes ; cinq secondes couvrent une base
+ * chargée. Pas plus : une redélivrance de Meta a la même apparence, et refuse à tort pendant ce temps.
+ */
+export const ENTRANT_EN_COURS_S = 5;
+
+/**
  * Le refus de mettre `c` « En attente », ou nul : écrit UNE fois, lu avant de prendre le fil chez Meta
  * (`avantMiseEnAttente`) puis dans l'écriture (`mettreEnAttente`).
  *
@@ -354,6 +361,11 @@ export type RefusEnAttente = 'client_a_ecrit' | 'archivee';
  * annonce : `recordInbound` avance `last_message_at`, puis écrit le message. Ce message-là a été lu. On le reconnaît à
  * ce qu'il suit `vu` de moins d'une seconde sans qu'aucun autre ne soit entre les deux, `vu` compris : l'instant d'un
  * message affiché porte toujours ce message, donc la règle y reste stricte.
+ *
+ * 🔴 ET LE MESSAGE EN COURS D'ÉCRITURE : entre les deux requêtes de `recordInbound`, la conversation a avancé (et « En
+ * attente » est déjà levé) mais le message n'existe pas. Une pose acceptée là le cacherait. On le reconnaît à une dernière
+ * activité du contact, toute fraîche, qu'aucun message ne porte (`ENTRANT_EN_COURS_S`). Ces colonnes sont relues après
+ * le verrou de ligne de l'écriture : une pose qui a attendu la première requête voit l'intervalle.
  */
 const refusEnAttenteSql = (c: string, vu: string): string => `case
   when ${c}.archived_at is not null then 'archivee'
@@ -364,7 +376,11 @@ const refusEnAttenteSql = (c: string, vu: string): string => `case
                   and (m.created_at > ${vu}::timestamptz + interval '1 second'
                        or exists (select 1 from conversation_messages p
                                    where p.conversation_id = m.conversation_id and p.created_at < m.created_at
-                                     and p.created_at >= date_trunc('milliseconds', ${vu}::timestamptz)))) then 'client_a_ecrit' end`;
+                                     and p.created_at >= date_trunc('milliseconds', ${vu}::timestamptz))))
+    or (${c}.last_direction = 'in' and date_trunc('milliseconds', ${c}.last_message_at) > ${vu}::timestamptz
+        and ${c}.last_message_at > now() - interval '${ENTRANT_EN_COURS_S} seconds'
+        and not exists (select 1 from conversation_messages m where m.conversation_id = ${c}.id and m.created_at >= ${c}.last_message_at))
+    then 'client_a_ecrit' end`;
 
 /**
  * Les statuts d'une conversation, définis une fois : la liste de l'Inbox les affiche, et le bloc Condition d'un scénario
@@ -1784,7 +1800,8 @@ export class PgInboxStore implements InboxStore {
   ): Promise<'fait' | 'inconnue' | 'pas_a_l_equipe' | RefusEnAttente> {
     const auteur = colonnesAuteur(par);
     const res = await this.pool.query<{ refus: RefusEnAttente | null; faite: boolean }>(
-      // « avant » verrouille la ligne : le refus rendu est celui de la version que l'écriture juge, pas d'un instantané.
+      // « avant » verrouille la ligne : les COLONNES jugées sont celles de la version qu'on écrit. Les messages, eux, se
+      // lisent dans l'instantané de la requête : celui qui s'écrit pendant ce temps se voit aux colonnes (`refusEnAttenteSql`).
       `with avant as (
          select a.id as avant_id, a.en_attente_le as avant_attente, a.traitee_le as avant_traitee, ${refusEnAttenteSql('a', '$6')} as refus
            from conversations a where a.id = $1 and a.tenant_id = $2 for no key update

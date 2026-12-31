@@ -2,7 +2,7 @@ import '../../src/charger-env';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
-import { PgInboxStore } from '../../src/inbox/store.pg';
+import { ENTRANT_EN_COURS_S, PgInboxStore } from '../../src/inbox/store.pg';
 import { PgFilsEmail } from '../../src/email/fils.pg';
 import { porteeAdmin } from '../../src/inbox/assignment';
 import { CAUSE_MESSAGE_DU_CONTACT } from '../../src/inbox/evenements';
@@ -165,14 +165,44 @@ describe.skipIf(!url)('le statut « En attente » d une conversation', () => {
     for (const vu of [m.curseur!, m.createdAt]) expect(await juger(vu), vu).toEqual([null, 'fait']);
   });
 
-  it('🔴 un message REDÉLIVRÉ par Meta ne refuse pas : la conversation avance, aucun message de plus', async () => {
+  it('🔴 un message EN COURS D’ÉCRITURE refuse : `recordInbound` avance la conversation, puis écrit le message', async () => {
+    const vu = (await dernierAffiche()).curseur!;
+    await pause();
+    // Le vrai `recordInbound`, et l'opérateur qui pose juste avant sa seconde requête.
+    const pendant: unknown[] = [];
+    const intercale = new PgInboxStore(new Proxy(pool, {
+      get(cible, nom) {
+        if (nom !== 'query') return Reflect.get(cible, nom, cible) as unknown;
+        return async (sql: string, valeurs?: unknown[]) => {
+          if (sql.startsWith('insert into conversation_messages')) pendant.push(...(await juger(vu)));
+          return cible.query(sql, valeurs);
+        };
+      },
+    }));
+    await intercale.recordInbound(tenantId, entrant('wamid.itest-attente-course', 'attendez, une question'));
+    // Le symptôme d'une pose acceptée ici : un message dans le fil, sous « En attente », que personne ne voit.
+    expect({ pendant, dansLeFil: (await dernierAffiche()).body, aTraiter: await ids({ aTraiter: true }), attente: (await colonnes()).attente })
+      .toEqual({ pendant: ['client_a_ecrit', 'client_a_ecrit'], dansLeFil: 'attendez, une question', aTraiter: [convId], attente: false });
+    // Écrit et affiché, il ne refuse plus.
+    expect(await juger((await dernierAffiche()).curseur!)).toEqual([null, 'fait']);
+  });
+
+  it('🔴 un message REDÉLIVRÉ par Meta refuse quelques secondes, jamais durablement : aucun message de plus', async () => {
     const vu = (await dernierAffiche()).curseur!;
     await pause();
     await store.recordInbound(tenantId, entrant('wamid.itest-attente-init', 'bonjour'));
     const [c] = await store.listConversations(tenantId);
     expect(c!.curseur! > vu).toBe(true);
     expect(await store.getMessages(convId)).toHaveLength(1);
-    expect(await juger(vu)).toEqual([null, 'fait']);
+    // En deçà de la durée, rien ne le distingue d'un message que `recordInbound` n'a pas fini d'écrire.
+    expect(await juger(vu)).toEqual(['client_a_ecrit', 'client_a_ecrit']);
+    // Au-delà : la redélivrance a eu lieu il y a plus longtemps que cette durée, et le message lu, avant elle.
+    const age = ENTRANT_EN_COURS_S + 1;
+    await pool.query(`update conversation_messages set created_at = created_at - $2 * interval '1 second' where conversation_id = $1`, [convId, age]);
+    await pool.query(`update conversations set last_message_at = last_message_at - $2 * interval '1 second' where id = $1`, [convId, age]);
+    const vuVieilli = (await dernierAffiche()).curseur!;
+    expect((await store.listConversations(tenantId))[0]!.curseur! > vuVieilli).toBe(true);
+    expect(await juger(vuVieilli)).toEqual([null, 'fait']);
   });
 
   it('🔴 une RÉACTION arrivée après la lecture ne refuse pas : elle n’attend pas de réponse', async () => {
