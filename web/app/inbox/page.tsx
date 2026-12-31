@@ -38,7 +38,7 @@ import { InboxDossiers, libelleDossier, type DossierInbox } from '@/components/I
 import { AffectationDuFil, BadgeAffectation, type AffectationFaite } from '@/components/InboxAffectation';
 import { apresAffectation, ouverteApresRechargement } from '@/lib/inbox-affectation';
 import {
-  apresRangement, destinationsEnLot, estActionRangement, libelleRangement, pastillesStatut, type ActionRangement,
+  apresMessageDuClient, apresRangement, attenteDeLaSelection, destinationsEnLot, estActionRangement, libelleRangement, pastillesStatut, type ActionRangement,
   type PastilleStatut,
 } from '@/lib/inbox-rangement';
 import { correspond, grouperParJour, GROUPE_URGENTES } from '@/lib/inbox-recherche';
@@ -47,6 +47,8 @@ import {
   countConversationsParDossier,
   archiverConversation,
   marquerTraitee,
+  mettreEnAttente,
+  nePlusAttendre,
   type CompteursInbox,
   getSettings,
   queryContacts,
@@ -124,12 +126,22 @@ const TAILLE_PAGE = 50;
  * ouverte ET du menu de la sélection : deux copies de cette correspondance geste -> appel dériveraient au
  * premier dossier ajouté, et rien ne le signalerait (les deux menus compilent séparément).
  *
- * Rend le nouveau détenteur du fil quand le geste le change (« à traiter » est une PRISE de contrôle),
- * `null` sinon : l'écran de la conversation ouverte en a besoin pour rouvrir la zone de réponse tout de
- * suite, sans attendre le rechargement.
+ * Rend le nouveau détenteur du fil quand le geste le change (« à traiter » est une PRISE de contrôle, « en
+ * attente » aussi), `null` sinon : l'écran de la conversation ouverte en a besoin pour rouvrir la zone de
+ * réponse tout de suite, sans attendre le rechargement.
+ *
+ * `vuJusqua` : jusqu'où la conversation a été lue, pour « En attente » seulement (`mettreEnAttente`).
  */
-async function appliquerRangement(tenantId: string, conversationId: string, action: ActionRangement): Promise<ControlOwner | null> {
+async function appliquerRangement(tenantId: string, conversationId: string, action: ActionRangement, vuJusqua?: string): Promise<ControlOwner | null> {
   if (action === 'a-traiter') return (await prendreConversation(tenantId, conversationId)).controlOwner;
+  if (action === 'attente') {
+    await mettreEnAttente(tenantId, conversationId, vuJusqua);
+    return 'app_human'; // réussie, elle dit que l'équipe tient le fil : le serveur la refuse sinon
+  }
+  if (action === 'ne-plus-attendre') {
+    await nePlusAttendre(tenantId, conversationId);
+    return null;
+  }
   if (action === 'signaler' || action === 'ne-plus-signaler') {
     await signalerConversation(tenantId, conversationId, action === 'signaler');
     return null;
@@ -146,11 +158,12 @@ async function appliquerRangement(tenantId: string, conversationId: string, acti
   return null;
 }
 
-function dossierEnParams(d: DossierInbox): { aTraiter?: boolean; urgentes?: boolean; repondues?: boolean; traitees?: boolean; signalees?: boolean; archivees?: boolean; affectee?: string | 'aucune'; groupe?: string } {
+function dossierEnParams(d: DossierInbox): { aTraiter?: boolean; urgentes?: boolean; repondues?: boolean; enAttente?: boolean; traitees?: boolean; signalees?: boolean; archivees?: boolean; affectee?: string | 'aucune'; groupe?: string } {
   if (typeof d === 'object') return 'membre' in d ? { affectee: d.membre } : { groupe: d.groupe };
   if (d === 'repondues') return { repondues: true };
   if (d === 'aTraiter') return { aTraiter: true };
   if (d === 'urgentes') return { urgentes: true };
+  if (d === 'enAttente') return { enAttente: true };
   if (d === 'traitees') return { traitees: true };
   if (d === 'signalees') return { signalees: true };
   if (d === 'archivees') return { archivees: true };
@@ -195,11 +208,13 @@ function PastilleDeStatut({ statut, testId, className = '' }: { statut: Pastille
     : statut === 'traitee' ? 'bg-succes-100 text-ink-500'
       : statut === 'signalee' ? 'bg-alerte-50 text-alerte-700'
         : statut === 'aTraiter' ? 'bg-brand-50 text-brand-700'
+          : statut === 'enAttente' ? 'bg-ink-100 text-brand-700'
           : 'bg-ink-100 text-ink-500';
   const libelle = statut === 'urgente' ? t('Urgent', 'Urgent')
     : statut === 'traitee' ? t('Traité', 'Done')
       : statut === 'signalee' ? t('Signalé', 'Flagged')
         : statut === 'aTraiter' ? t('À traiter', 'To handle')
+          : statut === 'enAttente' ? t('En attente', 'Pending')
           : t('Archivé', 'Archived');
   return (
     <span data-testid={testId} className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-px text-xs font-medium ${couleur} ${className}`}>
@@ -451,9 +466,10 @@ function InboxInner({ session }: { session: Session }) {
   useEffect(() => { setCochees(new Set()); }, [dossier, rechercheAppliquee]);
   // « Le client a répondu » ouvert, puis des compteurs qui ne le rendent plus (une API revenue en arrière, une copie
   // ancienne pendant un déploiement) : cette API ignore le filtre et montrerait tout sous ce nom. Retour à « Tout ».
+  // « En attente », de même.
   useEffect(() => {
-    if (dossier === 'repondues' && compteurs.repondues === undefined) setDossier('toutes');
-  }, [dossier, compteurs.repondues]);
+    if ((dossier === 'repondues' && compteurs.repondues === undefined) || (dossier === 'enAttente' && compteurs.enAttente === undefined)) setDossier('toutes');
+  }, [dossier, compteurs.repondues, compteurs.enAttente]);
 
   /** Coche ou décoche une ligne. */
   function basculerCoche(id: string): void {
@@ -483,14 +499,18 @@ function InboxInner({ session }: { session: Session }) {
     // restent visiblement signalées, ce qui est la vérité.
     // Même raison pour « Ne plus marquer traité » : on n'écrit que sur les lignes qui le sont. Et pour « À
     // traiter », qu'on n'applique PAS aux lignes traitées : prendre leur fil ne les ferait pas entrer dans un
-    // dossier qui les exclut, et la conversation ouverte ne propose pas ce geste sur elles non plus.
+    // dossier qui les exclut, et la conversation ouverte ne propose pas ce geste sur elles non plus. « En attente »
+    // suit les deux mêmes règles : ses deux gestes n'écrivent que sur les lignes qu'ils changent, et « À traiter »
+    // laisse de côté une ligne en attente.
     const cibles = action === 'ne-plus-signaler'
       ? conversations.filter((c) => cochees.has(c.id) && c.signaleeMain === true).map((c) => c.id)
       : action === 'ne-plus-traiter' && dossier !== 'traitees'
         ? conversations.filter((c) => cochees.has(c.id) && c.traitee === true).map((c) => c.id)
         : action === 'a-traiter'
-          ? conversations.filter((c) => cochees.has(c.id) && c.traitee !== true).map((c) => c.id)
-          : [...cochees];
+          ? conversations.filter((c) => cochees.has(c.id) && c.traitee !== true && c.enAttente !== true).map((c) => c.id)
+          : action === 'attente' || action === 'ne-plus-attendre'
+            ? conversations.filter((c) => cochees.has(c.id) && c.enAttente === (action === 'ne-plus-attendre')).map((c) => c.id)
+            : [...cochees];
     if (cibles.length === 0) return;
     setRangementEnCours(true);
     setError(null);
@@ -515,11 +535,27 @@ function InboxInner({ session }: { session: Session }) {
       const ecartees = action === 'a-traiter'
         ? conversations.filter((c) => cochees.has(c.id) && c.traitee === true).length
         : 0;
+      const ecarteesEnAttente = action === 'a-traiter'
+        ? conversations.filter((c) => cochees.has(c.id) && c.enAttente === true).length
+        : 0;
+      // Les lignes que le serveur a REFUSÉ de mettre en attente (409), avec sa raison : le client vient d'écrire, un robot
+      // garde le fil. Rien n'a cassé : elles sont laissées de côté, et leur raison se dit.
+      const refus: string[] = [];
       for (const id of cibles) {
+        // Ce que la ligne montre, et rien de plus récent : un message arrivé depuis n'a pas été vu.
+        const ligne = action === 'attente' ? conversations.find((c) => c.id === id) : undefined;
         try {
-          await appliquerRangement(session.tenantId, id, action);
-        } catch {
-          echecs += 1;
+          await appliquerRangement(session.tenantId, id, action, ligne?.curseur ?? ligne?.lastMessageAt);
+        } catch (err) {
+          if (action === 'attente' && err instanceof ApiError && err.status === 409) refus.push(err.message);
+          else echecs += 1;
+          continue;
+        }
+        // La conversation ouverte prend son état ici : rangée depuis un dossier qu'elle quitte, la liste rechargée ne la
+        // rendrait plus (même règle que `onRange`).
+        if (selected?.id === id) {
+          gestes.current += 1;
+          setSelected((prev) => (prev && prev.id === id ? apresRangement(prev, action) : prev));
         }
       }
       // 🔴 LE LOT A PU RANGER LA CONVERSATION OUVERTE (relecture du 2026-09-29) : son panneau Détail se relit, comme
@@ -545,6 +581,19 @@ function InboxInner({ session }: { session: Session }) {
           `${ecartees} conversation(s) marquée(s) « Traité » laissée(s) de côté : retirez d’abord ce statut pour les remettre à traiter.`,
           `${ecartees} conversation(s) marked “Done” left out: remove that status first to put them back to handle.`,
         ));
+      }
+      if (ecarteesEnAttente > 0) {
+        constats.push(t(
+          `${ecarteesEnAttente} conversation(s) « En attente » laissée(s) de côté : retirez d’abord ce statut pour les remettre à traiter.`,
+          `${ecarteesEnAttente} “Pending” conversation(s) left out: remove that status first to put them back to handle.`,
+        ));
+      }
+      if (refus.length > 0) {
+        constats.push(t(`${refus.length} conversation(s) laissée(s) de côté.`, `${refus.length} conversation(s) left out.`));
+        // Une raison par ligne ferait un pavé : la raison commune se dit, sinon chaque conversation dit la sienne.
+        constats.push(new Set(refus).size === 1
+          ? refus[0]!
+          : t('Mettez-les en attente une par une : la raison y est affichée.', 'Mark them as pending one by one: the reason is shown there.'));
       }
       if (constats.length > 0) setError(constats.join(' '));
     } finally {
@@ -690,6 +739,7 @@ function InboxInner({ session }: { session: Session }) {
   const selectionAvecTraitee = conversations.some((c) => cochees.has(c.id) && c.traitee === true);
   // Et l'inverse, pour « À traiter », qui ne s'applique qu'aux lignes NON traitées.
   const selectionAvecNonTraitee = conversations.some((c) => cochees.has(c.id) && c.traitee !== true);
+  const selectionAttente = attenteDeLaSelection(conversations.filter((c) => cochees.has(c.id)));
 
   /** Le panneau Détail : sous la liste sur ordinateur, dans le menu de la conversation au téléphone. Jamais aux deux endroits. */
   const detail = selected && (
@@ -827,7 +877,7 @@ function InboxInner({ session }: { session: Session }) {
               className="ml-auto rounded-controle border border-brand-300 bg-white px-2 py-1 font-medium text-brand-800 disabled:opacity-40"
             >
               <option value="">{rangementEnCours ? t('…', '…') : t('Ranger dans…', 'File in…')}</option>
-              {destinationsEnLot(dossier, selectionAvecSignalementManuel, selectionAvecTraitee, selectionAvecNonTraitee).map((a) => (
+              {destinationsEnLot(dossier, selectionAvecSignalementManuel, selectionAvecTraitee, selectionAvecNonTraitee, selectionAttente).map((a) => (
                 <option key={a} value={a}>{libelleRangement(a, t)}</option>
               ))}
             </select>
@@ -846,6 +896,8 @@ function InboxInner({ session }: { session: Session }) {
               ? t('Rien à traiter : toutes les conversations sont gérées par le scénario.', 'Nothing to handle: every conversation is handled by the scenario.')
               : dossier === 'urgentes'
                 ? t('Aucune conversation urgente : marquez-en une depuis « Ranger dans… » quand elle presse.', 'No urgent conversation: mark one from “File in…” when it is pressing.')
+              : dossier === 'enAttente'
+                ? t('Aucune conversation en attente : rangez ici celles où vous attendez une réponse du client.', 'No pending conversation: file here those where you are waiting for the customer to reply.')
               : dossier === 'traitees'
                 ? t('Aucune conversation traitée : marquez « Traité » celles qui n’attendent plus rien.', 'No conversation marked as done: mark as done those that need nothing more.')
               : dossier === 'signalees'
@@ -1035,6 +1087,14 @@ function InboxInner({ session }: { session: Session }) {
               gestes.current += 1;
               setSelected((prev) => (prev && prev.id === id ? apresRangement(prev, action) : prev));
             }}
+            // Et pour un message du client, qui lève « En attente » et « Traité ». Compté comme un geste seulement s'il change
+            // quelque chose : une liste demandée avant lui porte l'ancien état.
+            onRecus={(recus) => {
+              const id = selected.id;
+              if (apresMessageDuClient(selected, recus) === selected) return;
+              gestes.current += 1;
+              setSelected((prev) => (prev && prev.id === id ? apresMessageDuClient(prev, recus) : prev));
+            }}
             // 🔴 Même règle pour l'affectation (Julien, 2026-12-02) : affectée depuis « Non affecté », la conversation
             // quitte le dossier, et la liste rechargée ne la rendrait plus. Elle prend donc son état ici.
             onAffecte={(r) => {
@@ -1170,11 +1230,15 @@ function FicheContact({ session, waId, onClose, filOuvert }: {
  * quelqu'un ET tenue par le scénario), et le serveur fait respecter cette séparation. Les réunir dans un
  * seul menu laisserait croire qu'on choisit entre les deux.
  */
-function RangerDans({ session, conversation, dossier, controlOwner, onFait }: {
+function RangerDans({ session, conversation, dossier, controlOwner, vuJusqua, onRefus, onFait }: {
   session: Session;
   conversation: Conversation;
   dossier: DossierInbox;
   controlOwner: ControlOwner;
+  /** L'instant du dernier message AFFICHÉ dans le fil, plus frais que celui de la liste, qui le remplace tant qu'il n'y en a pas. */
+  vuJusqua: string;
+  /** Le refus de mettre en attente, dans les mots du serveur ; `null` au départ d'un geste, qui efface le précédent. */
+  onRefus: (message: string | null) => void;
   /** `action` : le geste qui vient de réussir, pour que la conversation ouverte en prenne l'état (`apresRangement`). */
   onFait: (owner: ControlOwner | null, action: ActionRangement) => void;
 }) {
@@ -1184,6 +1248,7 @@ function RangerDans({ session, conversation, dossier, controlOwner, onFait }: {
   const archivee = conversation.archivee ?? dossier === 'archivees';
   const signaleeMain = conversation.signaleeMain === true;
   const traitee = conversation.traitee === true;
+  const enAttente = conversation.enAttente === true;
   const urgente = conversation.urgente === true;
   /**
    * CE FIL A-T-IL DEJA PORTE UN MESSAGE ?
@@ -1196,11 +1261,15 @@ function RangerDans({ session, conversation, dossier, controlOwner, onFait }: {
 
   async function ranger(action: ActionRangement): Promise<void> {
     setBusy(true);
+    onRefus(null);
     try {
-      onFait(await appliquerRangement(session.tenantId, conversation.id, action), action);
-    } catch {
+      onFait(await appliquerRangement(session.tenantId, conversation.id, action, vuJusqua), action);
+    } catch (err) {
       /* L'échec se voit à l'absence de changement dans la liste, comme pour l'affectation : une alerte au
-         milieu d'une conversation coûte plus qu'elle n'apprend. */
+         milieu d'une conversation coûte plus qu'elle n'apprend.
+         🔴 SAUF LE REFUS DE METTRE EN ATTENTE : c'est une réponse, pas une panne (« le contact vient d'écrire », « un
+         robot tient encore la conversation »), et l'opérateur doit la lire pour savoir quoi faire. */
+      if (action === 'attente' && err instanceof ApiError && err.status === 409) onRefus(err.message);
     } finally {
       setBusy(false);
     }
@@ -1231,7 +1300,11 @@ function RangerDans({ session, conversation, dossier, controlOwner, onFait }: {
           REUSSISSAIT, et le fil n'entrait pourtant pas dans « A traiter », que ce dossier exclut faute de
           message. L'ecran annoncait donc un succes sans effet visible, ce qui est le motif « offert-et-inerte »
           que ce produit s'interdit ailleurs. */}
-      {controlOwner === 'app_workflow' && !traitee && aParle && <option value="a-traiter">{libelleRangement('a-traiter', t)}</option>}
+      {controlOwner === 'app_workflow' && !traitee && !enAttente && aParle && <option value="a-traiter">{libelleRangement('a-traiter', t)}</option>}
+      {/* « En attente » ou son contraire (0398). Rien depuis Archivé : le serveur la refuse (`archivee`). Rien non plus si l'API ne connaît pas ce statut (champ absent) : elle n'a pas la route. */}
+      {!archivee && conversation.enAttente !== undefined && (enAttente
+        ? <option value="ne-plus-attendre">{libelleRangement('ne-plus-attendre', t)}</option>
+        : <option value="attente">{libelleRangement('attente', t)}</option>)}
       {/* « Traité » ou son contraire, selon l'état de CETTE conversation. Rien depuis Archivé : une
           conversation archivée n'apparaît dans aucun dossier ordinaire, le statut n'y serait pas visible. */}
       {!archivee && (traitee
@@ -1402,7 +1475,7 @@ function VocalMessage({ session, conversationId, message, traduire }: {
   );
 }
 
-function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, onAffecte, onRetour, menuOuvert, onMenu, onFiche, detail }: {
+function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, onRecus, onAffecte, onRetour, menuOuvert, onMenu, onFiche, detail }: {
   session: Session; conversation: Conversation;
   /** Le dossier OUVERT. Sert au menu de rangement : « Désarchiver » ne se propose que depuis Archivé. */
   dossier: DossierInbox;
@@ -1411,6 +1484,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   onSent: () => void;
   /** Un rangement vient de réussir sur cette conversation : la page en pose l'état (`apresRangement`). */
   onRange: (action: ActionRangement) => void;
+  /** Des messages viennent d'arriver dans le fil DÉJÀ ouvert (`apresMessageDuClient`). */
+  onRecus: (messages: InboxMessage[]) => void;
   /** Une affectation vient de réussir sur cette conversation : la page en pose l'état (`apresAffectation`). */
   onAffecte: (r: AffectationFaite) => void;
   /** Au téléphone : revenir à la liste. */
@@ -1470,6 +1545,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       && session.role !== 'admin'
       && session.role !== 'manager';
   const [error, setError] = useState<string | null>(null);
+  /** Le refus de mettre en attente que `error` montre peut-être (`direRefus`). */
+  const refusAffiche = useRef<string | null>(null);
   const [journalManquant, setJournalManquant] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /**
@@ -1567,6 +1644,9 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
    * Basculer deux fois de suite paie donc deux lots, et c'est le prix assumé d'un geste voulu.
    */
   const enCoursRef = useRef(false);
+  /** En `ref`, comme l'état de la synchronisation : `load` ne doit pas être recréé à chaque rendu de la page. */
+  const surRecus = useRef(onRecus);
+  surRecus.current = onRecus;
 
   const load = useCallback(async (o?: { passerSiEnVol?: boolean }) => {
     if (o?.passerSiEnVol === true && enCoursRef.current) return;
@@ -1593,6 +1673,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       const tour = tourDuFil(synchroRef.current, res, { cibleLecture, etaitUnDelta });
       synchroRef.current = tour.etat;
       if (tour.messages) setMessages(tour.messages);
+      // Un delta seulement : le fil entier porte l'historique, que l'état de la conversation connaît déjà.
+      if (etaitUnDelta && res.messages.length > 0) surRecus.current(res.messages);
       // Rendus avec le fil entier seulement. Ils ne changent plus une fois écrits : la même liste garde sa référence, sinon
       // un fil sans aucun message neuf, relu en entier à chaque tour, ferait défiler l'écran.
       const anciens = res.repris;
@@ -1837,6 +1919,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
         ? await prendreConversation(session.tenantId, conversation.id)
         : await releaseConversation(session.tenantId, conversation.id);
       setControlOwner(res.controlOwner);
+      if (res.controlOwner !== 'app_human') attenteLevee();
       onSent(); // rafraîchit la liste : le badge y change aussi
     } catch (err) {
       // ⚠️ Le message du serveur est repris TEL QUEL quand il y en a un : sur un refus de Meta, il porte la
@@ -1847,6 +1930,25 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
     }
   }
 
+  /**
+   * Le fil vient de quitter l'équipe : le serveur a levé « En attente » dans la même écriture (0398). L'écran le pose
+   * ici, sinon l'en-tête dirait « En attente » à côté d'un robot dès que la conversation a quitté ce dossier.
+   */
+  function attenteLevee(): void {
+    if (conversation.enAttente === true) onRange('ne-plus-attendre');
+  }
+
+  /**
+   * Le refus de mettre en attente, et lui seul, s'efface au geste suivant : un échec d'envoi encore affiché reste, il
+   * parle d'un message qui n'est pas parti.
+   */
+  function direRefus(message: string | null): void {
+    const precedent = refusAffiche.current;
+    refusAffiche.current = message;
+    setError((e) => message ?? (e === precedent ? null : e));
+  }
+
+  const dernierAffiche = messages.at(-1);
   const nom = conversation.profileName ?? t(...nomSansProfil(conversation.waId));
   // Une correction prend la place de son message, une suppression marque le sien (`etatsDesMessages`).
   const etats = etatsDesMessages(messages);
@@ -1961,6 +2063,10 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             conversation={conversation}
             dossier={dossier}
             controlOwner={controlOwner}
+            // 🔴 Fil pas encore chargé, ou en échec : l'instant de la liste, jamais rien. Sans lui, le serveur ne vérifie
+            // plus si le client a écrit, et « En attente » cacherait un message que personne n'a vu.
+            vuJusqua={dernierAffiche?.curseur ?? dernierAffiche?.createdAt ?? conversation.curseur ?? conversation.lastMessageAt}
+            onRefus={direRefus}
             onFait={(owner, action) => { if (owner) setControlOwner(owner); onRange(action); onSent(); }}
           />
           <ControlBadge owner={controlOwner} />
@@ -2421,7 +2527,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           windowOpen={windowOpen}
           visiteur={visiteur}
           onClose={() => setShowScenario(false)}
-          onSent={async () => { setShowScenario(false); await load(); onSent(); }}
+          onSent={async () => { setShowScenario(false); attenteLevee(); await load(); onSent(); }}
         />
       )}
     </div>

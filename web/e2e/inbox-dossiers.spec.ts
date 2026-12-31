@@ -152,6 +152,52 @@ test.describe('Inbox : le menu de dossiers', () => {
     await expect(page.getByTestId('dossier-repondues')).toHaveCount(0);
   });
 
+  test('🔴 « En attente » : juste avant « Traité », son compteur même à zéro, et son filtre demandé au serveur', async ({ page }) => {
+    const appels: Appel[] = [];
+    await mock(page, ADMIN, appels, { ...COMPTEURS, urgentes: 0, enAttente: 0 });
+    await page.goto('/inbox');
+    await expect(page.getByTestId('dossier-n-enAttente')).toHaveText('(0)');
+    const ordre = await page.getByTestId('inbox-dossiers').locator('[data-testid^="dossier-"]:not([data-testid^="dossier-n-"])').evaluateAll(
+      (els) => els.map((e) => e.getAttribute('data-testid')),
+    );
+    expect(ordre.slice(0, 5)).toEqual(['dossier-toutes', 'dossier-aTraiter', 'dossier-urgentes', 'dossier-enAttente', 'dossier-traitees']);
+    await page.getByTestId('dossier-enAttente').click();
+    await expect.poll(() => appels.some((a) => /\/conversations\?.*enAttente=1/.test(a.url)), { timeout: 5000 }).toBe(true);
+    await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('En attente');
+  });
+
+  test('le dossier « En attente » vide dit ce qu’on y range', async ({ page }) => {
+    await mock(page, ADMIN, [], { ...COMPTEURS, enAttente: 0 });
+    await page.route(/\/conversations\?.*enAttente=1/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"conversations":[]}' }));
+    await page.goto('/inbox');
+    await page.getByTestId('dossier-enAttente').click();
+    await expect(page.getByText(/Aucune conversation en attente/)).toBeVisible();
+  });
+
+  test('🔴 une API d’avant « En attente » : dossier CACHÉ, aucune pastille, et la liste reste entière', async ({ page }) => {
+    // La console publiée face à une API revenue en arrière : elle ignorerait `?enAttente=1` et montrerait tout sous ce nom.
+    await mock(page, ADMIN);
+    await page.goto('/inbox');
+    await expect(page.getByTestId('dossier-n-toutes')).toHaveText('(2)');
+    await expect(page.getByTestId('dossier-enAttente')).toHaveCount(0);
+    await expect(page.getByTestId('inbox-ligne-c1')).toBeVisible();
+    await expect(page.locator('[data-testid^="inbox-enAttente-"]')).toHaveCount(0);
+  });
+
+  test('🔴 l’API perd « En attente » pendant qu’on lit ce dossier : retour à « Tout »', async ({ page }) => {
+    const appels: Appel[] = [];
+    const dossierDemande = (): boolean => appels.some((a) => /\/conversations\?.*enAttente=1/.test(a.url));
+    await mock(page, ADMIN, appels);
+    await page.route('**/conversations/counts', (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify(dossierDemande() ? COMPTEURS : { ...COMPTEURS, enAttente: 1 }),
+    }));
+    await page.goto('/inbox');
+    await page.getByTestId('dossier-enAttente').click();
+    await expect.poll(dossierDemande, { timeout: 5000 }).toBe(true);
+    await expect(page.getByTestId('dossier-enAttente')).toHaveCount(0);
+    await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('Tout');
+  });
+
   test('🔴 des compteurs qui ne rendent plus le dossier pendant qu’on le lit ramènent à « Tout »', async ({ page }) => {
     // Une API revenue en arrière (ou une copie ancienne pendant un déploiement) ignore le filtre : rester sur le dossier
     // montrerait toutes les conversations sous « Le client a répondu ».

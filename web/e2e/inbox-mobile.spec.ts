@@ -23,8 +23,9 @@ const DETAIL = {
 
 async function monter(page: Page, session: typeof ADMIN = ADMIN): Promise<string[]> {
   const appels: string[] = [];
-  /** Rangée dans « Traité » : la liste rechargée après le geste le dit, comme le serveur. */
+  /** Rangée dans « Traité » ou « En attente » : la liste rechargée après le geste le dit, comme le serveur. */
   let traitee = false;
+  let enAttente = false;
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), session);
   await page.route('**/api/backend/**', async (route) => {
     const url = route.request().url();
@@ -38,8 +39,9 @@ async function monter(page: Page, session: typeof ADMIN = ADMIN): Promise<string
         windowOpen: true, controlOwner: 'app_human', waId: '33600000001', lastInboundAt: '2026-12-20T10:00:00Z',
       });
     }
-    if (/\/conversations\/c1\/traiter$/.test(url)) traitee = true;
-    if (/\/conversations\?|\/conversations$/.test(url)) return json({ conversations: [{ ...conv('c1', 'Léa Durand', '10:00'), traitee }, conv('c2', 'Bob Laurent', '09:00')] });
+    if (/\/conversations\/c1\/traiter$/.test(url)) { traitee = true; enAttente = false; }
+    if (/\/conversations\/c1\/mettre-en-attente$/.test(url)) { enAttente = true; traitee = false; }
+    if (/\/conversations\?|\/conversations$/.test(url)) return json({ conversations: [{ ...conv('c1', 'Léa Durand', '10:00'), traitee, enAttente }, conv('c2', 'Bob Laurent', '09:00')] });
     if (url.includes('/unread-count')) return json({ count: 3 });
     if (/\/contacts\/query/.test(url) || /\/contacts(\?|$)/.test(url)) {
       return json({ contacts: [{ id: 'ct1', phoneE164: '+33600000001', waId: '33600000001', profileName: 'Léa Durand', optInStatus: 'in', tags: ['vip'], fields: {}, createdAt: '2026-09-01T10:00:00Z' }], total: 1 });
@@ -160,6 +162,9 @@ test.describe('Au téléphone', () => {
     // Le geste se voit là où on l'a fait.
     await page.getByTestId('ranger-dans').selectOption('traiter');
     await expect(page.getByTestId('fil-tiroir-traitee')).toBeVisible();
+    await page.getByTestId('ranger-dans').selectOption('attente');
+    await expect(page.getByTestId('fil-tiroir-enAttente')).toBeVisible();
+    await expect(page.getByTestId('fil-tiroir-traitee')).toHaveCount(0);
 
     // La fiche s'ouvre devant la conversation, menu fermé, et son bouton « Ouvrir la conversation » y ramène.
     await page.getByTestId('inbox-detail-fiche').click();

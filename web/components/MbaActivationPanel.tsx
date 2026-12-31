@@ -174,6 +174,11 @@ export function MbaActivationPanel({ tenantId }: { tenantId: string }) {
           {t(
             'Le décompte repart à chaque réponse de l’équipe : le délai court depuis la dernière réponse ou le dernier « Traité ». Marquer « Traité » ne rend pas la main, il relance le délai.',
             'The countdown restarts with every team reply: the delay runs from the last reply or the last “Done”. Marking “Done” does not hand the thread back, it restarts the delay.',
+          )}{' '}
+          {/* « En attente » (0398) : `repriseDue` ne rend jamais un tel fil. Une phrase à part : la première est la clé de ses traductions. */}
+          {t(
+            'Une conversation « En attente » reste à l’équipe, quel que soit ce délai, jusqu’à la réponse du client.',
+            'A “Pending” conversation stays with the team, whatever this delay, until the customer replies.',
           )}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -23,7 +23,7 @@ import type { CompteursInbox } from '@/lib/api/inbox';
  * d'utilisateur qui vaudrait « archivees » changerait de dossier, et rien ne le signalerait.
  */
 export type DossierInbox =
-  | 'toutes' | 'repondues' | 'aTraiter' | 'urgentes' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees'
+  | 'toutes' | 'repondues' | 'aTraiter' | 'urgentes' | 'enAttente' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees'
   | { membre: string } | { groupe: string };
 
 /** Deux dossiers sont-ils le même ? Les objets ne se comparent pas avec `===`. */
@@ -57,6 +57,7 @@ export function libelleDossier(d: DossierInbox, compteurs: CompteursInbox, t: (f
     repondues: t('Le client a répondu', 'Customer replied'),
     aTraiter: t('À traiter', 'To handle'),
     urgentes: t('Urgent', 'Urgent'),
+    enAttente: t('En attente', 'Pending'),
     traitees: t('Traité', 'Done'),
     signalees: t('Signalé', 'Flagged'),
     archivees: t('Archivé', 'Archived'),
@@ -131,6 +132,8 @@ export function InboxDossiers({ dossier, compteurs, peutVoirAffectation, onChang
           ['aTraiter', compteurs.aTraiter],
           // « Urgent » juste sous « À traiter » (RC2, décision de Julien du 2026-10-06) : ce qui presse se lit en premier.
           ['urgentes', compteurs.urgentes],
+          // « En attente » (0398) : l'équipe attend le client. Caché d'une API d'avant ce dossier, comme « Le client a répondu ».
+          ...(compteurs.enAttente !== undefined ? [['enAttente', compteurs.enAttente] as const] : []),
           // Puis « Traité », le contraire de « À traiter », qu'on lit avec lui.
           ['traitees', compteurs.traitees],
           ['signalees', compteurs.signalees],

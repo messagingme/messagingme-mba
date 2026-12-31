@@ -97,6 +97,11 @@ export interface Conversation {
    */
   traitee?: boolean;
   /**
+   * « En attente » : l'équipe attend une réponse du client (0398). Le prochain message du client le retire, côté serveur.
+   * ⚠️ Absent (backend antérieur) n'est pas `false` : cette API n'a pas la route, l'écran ne propose alors pas le geste.
+   */
+  enAttente?: boolean;
+  /**
    * Marquée urgente, par un collaborateur ou un agent IA (migration 0216) : la pastille rouge, le geste inverse du
    * menu, et le RANG du point de reprise de « À traiter », à renvoyer dans `before.urgente`. Absent (backend
    * antérieur) = lu comme `false`.
@@ -205,6 +210,8 @@ export function listConversations(
      */
     before?: { at: string; id: string; urgente?: boolean };
     aTraiter?: boolean; urgentes?: boolean; affectee?: string | 'aucune'; signalees?: boolean; archivees?: boolean; traitees?: boolean; id?: string;
+    /** Le dossier « En attente » (0398). Il n'exclut PAS de « Tout ». */
+    enAttente?: boolean;
     /** Le dossier « Le client a répondu » : le client a écrit au moins une fois. Il n'exclut PAS de « Tout ». */
     repondues?: boolean;
     /** Le dossier d'un groupe (lot 3 des groupes) : les conversations qu'il garde. */
@@ -238,6 +245,7 @@ export function listConversations(
   if (opts.archivees) p.set('archivees', '1');
   // Le dossier « Traité » (migration 0160). Il n'exclut PAS de « Tout », contrairement à Archivé.
   if (opts.traitees) p.set('traitees', '1');
+  if (opts.enAttente) p.set('enAttente', '1');
   // La loupe. Un serveur qui ne la connaît pas encore l'ignore : l'écran filtre alors la page reçue lui-même.
   if (opts.recherche && opts.recherche.trim() !== '') p.set('q', opts.recherche.trim());
   // Le curseur part ENTIER ou pas du tout : le serveur ignore une moitié, autant ne pas l'envoyer.
@@ -491,6 +499,8 @@ export interface CompteursInbox {
   archivees: number;
   /** Marquées « Traité » et non archivées. Elles sont AUSSI dans `tout`. */
   traitees: number;
+  /** « En attente » et non archivées. Elles sont AUSSI dans `tout`. 🔴 Absent = une API d'avant : le menu cache le dossier, comme `repondues`. */
+  enAttente?: number;
   nonAffectees: number;
   /** `nonLues` : ses conversations au message entrant pas encore ouvert ; son nom passe en gras tant qu'il en reste. */
   parMembre: Array<{ userId: string; nom: string; n: number; nonLues: number }>;
@@ -515,6 +525,7 @@ export async function countConversationsParDossier(tenantId: string): Promise<Co
     archivees: n(r?.archivees), traitees: n(r?.traitees), nonAffectees: n(r?.nonAffectees),
     // Absent d'une API d'avant ce dossier : la clé reste absente, et le menu ne le montre pas (cf. `repondues`).
     ...(typeof r?.repondues === 'number' && Number.isFinite(r.repondues) ? { repondues: r.repondues } : {}),
+    ...(typeof r?.enAttente === 'number' && Number.isFinite(r.enAttente) ? { enAttente: r.enAttente } : {}),
     ...(typeof r?.voitNonAffectees === 'boolean' ? { voitNonAffectees: r.voitNonAffectees } : {}),
     // Vérifié et non casté : ce tableau vient du réseau, et l'écran fait `.map` dessus pendant le rendu.
     parMembre: Array.isArray(r?.parMembre) ? r.parMembre.map((m) => ({ ...m, nonLues: n((m as { nonLues?: unknown }).nonLues) })) : [],
@@ -531,6 +542,21 @@ export async function countConversationsParDossier(tenantId: string): Promise<Co
  */
 export function marquerTraitee(tenantId: string, conversationId: string, traitee: boolean): Promise<{ traitee: boolean }> {
   return request(`/tenants/${tenantId}/conversations/${conversationId}/${traitee ? 'traiter' : 'ne-plus-traiter'}`, { method: 'POST' });
+}
+
+/**
+ * Met une conversation « En attente » (0398) : le serveur prend le fil pour l'équipe, et retire « Traité ».
+ *
+ * `vuJusqua` : jusqu'où l'écran l'a lue. Le client a écrit depuis : `ApiError` 409, dont le message se montre tel quel
+ * (de même si un robot garde le fil, ou si elle est archivée). Absent, le serveur ne vérifie pas ce point.
+ */
+export function mettreEnAttente(tenantId: string, conversationId: string, vuJusqua?: string): Promise<{ enAttente: boolean }> {
+  return request(`/tenants/${tenantId}/conversations/${conversationId}/mettre-en-attente`, { method: 'POST', body: JSON.stringify({ vuJusqua }) });
+}
+
+/** Retire « En attente ». L'équipe garde le fil, et le délai de reprise repart de ce geste. */
+export function nePlusAttendre(tenantId: string, conversationId: string): Promise<{ enAttente: boolean }> {
+  return request(`/tenants/${tenantId}/conversations/${conversationId}/ne-plus-attendre`, { method: 'POST' });
 }
 
 /** Range une conversation dans Archivé, ou l'en sort. */

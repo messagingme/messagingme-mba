@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  apresRangement, destinationsEnLot, estActionRangement, libelleRangement, pastillesStatut,
+  apresMessageDuClient, apresRangement, attenteDeLaSelection, destinationsEnLot, estActionRangement, libelleRangement, pastillesStatut,
   type ActionRangement, type DossierLike,
 } from '../web/lib/inbox-rangement';
 
@@ -94,7 +94,7 @@ describe('Inbox, les destinations proposées à une sélection', () => {
   it('🔴 l’urgence (RC2) ne se propose JAMAIS en lot, et le dossier « Urgent » se range comme un dossier ordinaire', () => {
     // Un jugement sur UNE conversation, posé depuis celle qu'on lit. « Traité » et « Archivé » y lèvent l'urgence.
     expect(destinationsEnLot('urgentes', false, false, true)).toEqual(['a-traiter', 'traiter', 'signaler', 'archiver']);
-    for (const d of ['toutes', 'repondues', 'aTraiter', 'urgentes', 'traitees', 'signalees', 'archivees'] as const) {
+    for (const d of ['toutes', 'repondues', 'aTraiter', 'urgentes', 'enAttente', 'traitees', 'signalees', 'archivees'] as const) {
       for (const drapeau of [false, true]) {
         const dest = destinationsEnLot(d, drapeau, drapeau, true);
         expect(dest, d).not.toContain('urgent');
@@ -104,17 +104,72 @@ describe('Inbox, les destinations proposées à une sélection', () => {
   });
 
   it('aucune destination n’est proposée deux fois', () => {
-    const dossiers: DossierLike[] = ['toutes', 'repondues', 'aTraiter', 'urgentes', 'traitees', 'signalees', 'archivees', 'nonAffectees', { membre: 'u1' }];
+    const dossiers: DossierLike[] = ['toutes', 'repondues', 'aTraiter', 'urgentes', 'enAttente', 'traitees', 'signalees', 'archivees', 'nonAffectees', { membre: 'u1' }];
     for (const d of dossiers) {
       for (const manuel of [false, true]) {
         for (const traitee of [false, true]) {
           for (const nonTraitee of [false, true]) {
-            const dest = destinationsEnLot(d, manuel, traitee, nonTraitee);
-            expect(new Set(dest).size).toBe(dest.length);
+            for (const attente of [undefined, { avec: true, sans: true, aPrendre: true }, { avec: true, sans: false, aPrendre: false }]) {
+              const dest = destinationsEnLot(d, manuel, traitee, nonTraitee, attente);
+              expect(new Set(dest).size).toBe(dest.length);
+            }
           }
         }
       }
     }
+  });
+});
+
+/**
+ * « En attente » (0398, cadrage du 2026-12-31) : l'équipe a répondu et attend le client. Exclusif de « Traité », hors
+ * d'« À traiter », et l'urgence reste.
+ */
+describe('Inbox, « En attente » sur une sélection', () => {
+  /** Des lignes ordinaires : ni traitées, ni en attente. */
+  const aucune = { avec: false, sans: true, aPrendre: true };
+  const toutes = { avec: true, sans: false, aPrendre: false };
+
+  it('se propose partout où « Traité » se propose, juste avant lui', () => {
+    expect(destinationsEnLot('toutes', false, false, true, aucune)).toEqual(['a-traiter', 'attente', 'traiter', 'signaler', 'archiver']);
+    expect(destinationsEnLot('aTraiter', false, false, true, aucune)).toEqual(['attente', 'traiter', 'signaler', 'archiver']);
+    expect(destinationsEnLot('urgentes', false, false, true, aucune)).toEqual(['a-traiter', 'attente', 'traiter', 'signaler', 'archiver']);
+    expect(destinationsEnLot({ membre: 'u1' }, false, false, true, aucune)).toEqual(['a-traiter', 'attente', 'traiter', 'signaler', 'archiver']);
+    // Depuis « Traité » aussi : les deux statuts s'excluent, la ligne quitte ce dossier.
+    expect(destinationsEnLot('traitees', false, true, false, { avec: false, sans: true, aPrendre: false }))
+      .toEqual(['attente', 'ne-plus-traiter', 'signaler', 'archiver']);
+  });
+
+  it('🔴 depuis « En attente », son contraire, et ni « En attente » ni « À traiter »', () => {
+    // « À traiter » y prendrait un fil que l'équipe tient déjà, dans un dossier que le statut exclut : rien ne bougerait.
+    expect(destinationsEnLot('enAttente', false, false, true, toutes)).toEqual(['ne-plus-attendre', 'traiter', 'signaler', 'archiver']);
+    // Le dossier suffit à le savoir, quoi que disent les lignes.
+    expect(destinationsEnLot('enAttente', false, false, true, aucune)).toEqual(['ne-plus-attendre', 'traiter', 'signaler', 'archiver']);
+  });
+
+  it('🔴 une sélection ENTIÈREMENT en attente ne se voit proposer ni « En attente » ni « À traiter »', () => {
+    expect(destinationsEnLot('toutes', false, false, true, toutes)).toEqual(['ne-plus-attendre', 'traiter', 'signaler', 'archiver']);
+  });
+
+  it('🔴 une traitée et une en attente : « À traiter » ne pourrait rien sur aucune des deux', () => {
+    expect(destinationsEnLot('toutes', false, true, true, { avec: true, sans: true, aPrendre: false }))
+      .toEqual(['attente', 'ne-plus-attendre', 'traiter', 'ne-plus-traiter', 'signaler', 'archiver']);
+  });
+
+  it('🔴 depuis « Archivé », SEUL « Désarchiver », même sur une ligne en attente', () => {
+    expect(destinationsEnLot('archivees', false, false, true, { avec: true, sans: true, aPrendre: true })).toEqual(['desarchiver']);
+  });
+
+  it('ce qu’une sélection porte se lit sur ses lignes', () => {
+    expect(attenteDeLaSelection([{ enAttente: true }, { enAttente: false }])).toEqual({ avec: true, sans: true, aPrendre: true });
+    expect(attenteDeLaSelection([{ enAttente: true }, { enAttente: false, traitee: true }])).toEqual({ avec: true, sans: true, aPrendre: false });
+    expect(attenteDeLaSelection([])).toEqual({ avec: false, sans: false, aPrendre: false });
+  });
+
+  it('🔴 une API d’avant ce statut (champ absent) : aucun des deux gestes, tout le reste comme avant', () => {
+    // La route n'y existe pas : proposer le geste mènerait à un échec.
+    const attente = attenteDeLaSelection([{ traitee: false }]);
+    expect(attente).toEqual({ avec: false, sans: false, aPrendre: true });
+    expect(destinationsEnLot('toutes', false, false, true, attente)).toEqual(['a-traiter', 'traiter', 'signaler', 'archiver']);
   });
 });
 
@@ -129,7 +184,8 @@ describe('Inbox, le vocabulaire du rangement', () => {
 
   it('tous les gestes sont reconnus, et chacun a un libellé non vide', () => {
     const actions: ActionRangement[] = [
-      'a-traiter', 'traiter', 'ne-plus-traiter', 'urgent', 'ne-plus-urgent', 'signaler', 'ne-plus-signaler', 'archiver', 'desarchiver',
+      'a-traiter', 'attente', 'ne-plus-attendre', 'traiter', 'ne-plus-traiter', 'urgent', 'ne-plus-urgent', 'signaler', 'ne-plus-signaler',
+      'archiver', 'desarchiver',
     ];
     for (const a of actions) {
       expect(estActionRangement(a)).toBe(true);
@@ -195,10 +251,54 @@ describe('apresRangement et les pastilles de l’en-tête', () => {
 
   it('chaque geste qui pose un statut le fait apparaître dans l’en-tête', () => {
     const attendu: Partial<Record<ActionRangement, string>> = {
-      traiter: 'traitee', urgent: 'urgente', signaler: 'signalee', archiver: 'archivee',
+      attente: 'enAttente', traiter: 'traitee', urgent: 'urgente', signaler: 'signalee', archiver: 'archivee',
     };
     for (const [geste, pastille] of Object.entries(attendu)) {
       expect(pastillesStatut(apresRangement(vierge, geste as ActionRangement), 'aTraiter')).toContain(pastille);
     }
+  });
+
+  it('🔴 « En attente » retire « Traité » et sort d’« À traiter » ; l’urgence RESTE (comme le serveur)', () => {
+    const c = { ...vierge, enAttente: false, traitee: true, urgente: true, aTraiter: true };
+    expect(apresRangement(c, 'attente')).toEqual({ traitee: false, urgente: true, signaleeMain: false, aTraiter: false, enAttente: true });
+    expect(pastillesStatut(apresRangement(c, 'attente'), 'aTraiter')).toEqual(['enAttente', 'urgente']);
+    expect(apresRangement({ ...vierge, enAttente: true }, 'ne-plus-attendre').enAttente).toBe(false);
+  });
+
+  it('🔴 « Traité » et « Archivé » lèvent « En attente » ; aucun autre geste ne le touche', () => {
+    const c = { ...vierge, enAttente: true };
+    expect(pastillesStatut(apresRangement(c, 'traiter'), 'enAttente')).toEqual(['traitee']);
+    expect(pastillesStatut(apresRangement(c, 'archiver'), 'enAttente')).toEqual(['archivee']);
+    for (const geste of ['a-traiter', 'ne-plus-traiter', 'urgent', 'ne-plus-urgent', 'signaler', 'ne-plus-signaler', 'desarchiver'] as const) {
+      expect(apresRangement(c, geste).enAttente, geste).toBe(true);
+    }
+  });
+
+  it('🔴 le client écrit : « En attente » et « Traité » tombent, comme dans l’écriture du serveur', () => {
+    const message = [{ direction: 'in', type: 'text' }];
+    // En attente, le fil est à l'équipe : la conversation revient dans « À traiter », urgence gardée.
+    const c = { ...vierge, enAttente: true, urgente: true, aTraiter: false };
+    expect(pastillesStatut(apresMessageDuClient(c, message), 'enAttente')).toEqual(['aTraiter', 'urgente']);
+    // Traitée, un robot peut tenir le fil : « À traiter » ne se devine pas.
+    expect(apresMessageDuClient({ ...vierge, traitee: true }, message)).toEqual(vierge);
+    for (const type of ['image', 'email', null]) expect(apresMessageDuClient(c, [{ direction: 'in', type }]).enAttente, String(type)).toBe(false);
+  });
+
+  it('🔴 une réaction, un message supprimé ou notre propre envoi ne lèvent rien, et rien ne change de référence', () => {
+    const c = { ...vierge, enAttente: true };
+    for (const m of [{ direction: 'in', type: 'reaction' }, { direction: 'in', type: 'revoke' }, { direction: 'out', type: 'text' }]) {
+      expect(apresMessageDuClient(c, [m]), m.type).toBe(c);
+    }
+    expect(apresMessageDuClient(c, [])).toBe(c);
+    expect(apresMessageDuClient(vierge, [{ direction: 'in', type: 'text' }])).toBe(vierge);
+    // Une réaction suivie d'un vrai message : le message compte.
+    expect(apresMessageDuClient(c, [{ direction: 'in', type: 'reaction' }, { direction: 'in', type: 'text' }]).enAttente).toBe(false);
+  });
+
+  it('🔴 une conversation d’une API d’avant ce statut : pas de pastille, et aucun geste ne lui invente le champ', () => {
+    expect(pastillesStatut(vierge, 'toutes')).toEqual([]);
+    // « Absent » cache le geste : le faire passer à faux ici le proposerait, vers une route qui n'existe pas.
+    expect('enAttente' in apresRangement(vierge, 'traiter')).toBe(false);
+    expect('enAttente' in apresRangement(vierge, 'archiver')).toBe(false);
   });
 });

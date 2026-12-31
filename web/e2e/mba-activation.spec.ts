@@ -104,5 +104,7 @@ test.describe('MBA : écran Activation', () => {
     await expect(texte).toBeVisible();
     await expect(texte).toContainText(/ne rend pas la main, il relance le délai|does not hand the thread back, it restarts the delay/);
     await expect(page.getByText(/première réponse|first reply/)).toHaveCount(0);
+    // Et une conversation « En attente » y échappe : le délai ne la rend jamais (`repriseDue`).
+    await expect(texte).toContainText(/« En attente » reste à l’équipe|“Pending” conversation stays with the team/);
   });
 });

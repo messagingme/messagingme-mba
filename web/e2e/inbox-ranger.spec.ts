@@ -24,6 +24,16 @@ const COMPTEURS = { tout: 1, aTraiter: 0, signalees: 0, archivees: 0, nonAffecte
 
 async function monter(page: import('@playwright/test').Page, opts: {
   controlOwner?: string; signaleeMain?: boolean; traitee?: boolean; urgente?: boolean; dossier?: string; appels?: string[];
+  /** Absent : une API d'avant « En attente » (0398), qui ne rend ni le champ ni le compteur. */
+  enAttente?: boolean;
+  /** Le fil affiché, et ce que le serveur répond à « En attente » quand il la refuse (409). */
+  messages?: unknown[]; refus?: string;
+  /** Le chargement du fil échoue : rien ne s'affiche, et le menu « Ranger dans… » est pourtant là. */
+  filEnPanne?: boolean;
+  /** Ce que répond l'envoi d'un message quand il échoue. */
+  envoiRefuse?: string;
+  /** Les corps postés sur `mettre-en-attente`. */
+  corps?: unknown[];
   /**
    * Le fil n'a-t-il AUCUN message ? C'est l'etat d'un fil qu'un operateur vient d'ouvrir depuis la fiche
    * d'un contact (lot 6) : l'apercu est nul, parce que personne n'a encore parle.
@@ -44,11 +54,22 @@ async function monter(page: import('@playwright/test').Page, opts: {
     if (/\/(traiter|ne-plus-traiter)$/.test(url)) return json({ traitee: true });
     if (/\/prendre$/.test(url)) return json({ controlOwner: 'app_human' });
     if (/\/(archive|unarchive)$/.test(url)) return json({ archived: true });
-    if (url.endsWith('/c1/messages')) return json({ ...THREAD, controlOwner: owner });
+    if (/\/mettre-en-attente$/.test(url)) {
+      opts.corps?.push(req.postDataJSON());
+      if (opts.refus === undefined) return json({ enAttente: true });
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: opts.refus, code: 'client_a_ecrit' }) });
+    }
+    if (/\/ne-plus-attendre$/.test(url)) return json({ enAttente: false });
+    if (opts.envoiRefuse !== undefined && /\/c1\/reply$/.test(url)) {
+      return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: opts.envoiRefuse }) });
+    }
+    if (opts.filEnPanne === true && /\/c1\/messages(\?|$)/.test(url)) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"panne"}' });
+    if (/\/c1\/messages(\?|$)/.test(url)) return json({ ...THREAD, controlOwner: owner, messages: url.includes('afterId') ? [] : opts.messages ?? [] });
     if (/\/conversations\?|\/conversations$/.test(url)) {
       return json({ conversations: [{
         ...CONV, controlOwner: owner, signaleeMain: opts.signaleeMain === true, traitee: opts.traitee === true,
         urgente: opts.urgente === true,
+        ...(opts.enAttente === undefined ? {} : { enAttente: opts.enAttente }),
         ...(opts.sansMessage === true ? { lastPreview: null } : {}),
       }] });
     }
@@ -168,6 +189,90 @@ test.describe('Inbox : ranger la conversation ouverte', () => {
     expect(dest).not.toContain('Plus urgent');
   });
 
+  test('« En attente » se propose juste avant « Traité », et son contraire quand elle l’est déjà', async ({ page }) => {
+    await monter(page, { controlOwner: 'app_human', enAttente: false });
+    expect(await destinations(page)).toEqual(['En attente', 'Traité', 'Marquer urgent', 'Signalé', 'Archivé']);
+  });
+
+  test('🔴 « Ne plus mettre en attente » poste sur la bonne adresse', async ({ page }) => {
+    const appels = await monter(page, { controlOwner: 'app_human', enAttente: true });
+    expect(await destinations(page)).toEqual(['Ne plus mettre en attente', 'Traité', 'Marquer urgent', 'Signalé', 'Archivé']);
+    await page.getByTestId('ranger-dans').selectOption('ne-plus-attendre');
+    await expect.poll(() => appels.filter((a) => /POST .*\/c1\/ne-plus-attendre$/.test(a)).length, { timeout: 10_000 }).toBe(1);
+  });
+
+  test('🔴 « En attente » dit au serveur jusqu’où le FIL a été lu, pas la liste, et rouvre la main à l’équipe', async ({ page }) => {
+    // Le fil se rafraîchit toutes les 4 s, la liste toutes les 15 : l'instant de la liste ferait refuser le geste sur un
+    // message que l'opérateur a pourtant sous les yeux.
+    const corps: unknown[] = [];
+    await monter(page, {
+      enAttente: false, corps, messages: [
+        { id: 'm1', direction: 'in', type: 'text', body: 'bonjour', buttonPayload: null, createdAt: '2026-09-09T10:00:00.000Z', curseur: '2026-09-09T10:00:00.000001Z' },
+        { id: 'm2', direction: 'in', type: 'text', body: 'vous êtes là ?', buttonPayload: null, createdAt: '2026-09-09T10:05:00.123Z', curseur: '2026-09-09T10:05:00.123456Z' },
+      ],
+    });
+    await expect(page.getByText('vous êtes là ?')).toBeVisible();
+    await expect(page.getByTestId('inbox-rendre-la-main')).toHaveCount(0);
+    await page.getByTestId('ranger-dans').selectOption('attente');
+    await expect.poll(() => corps, { timeout: 10_000 }).toEqual([{ vuJusqua: '2026-09-09T10:05:00.123456Z' }]);
+    // Le serveur a pris le fil : le bouton inverse le dit sans attendre le tour suivant.
+    await expect(page.getByTestId('inbox-rendre-la-main')).toBeVisible();
+  });
+
+  for (const filEnPanne of [false, true]) {
+    test(`🔴 ${filEnPanne ? 'un fil qui n’a pas pu se charger' : 'un fil sans message affiché'} : le geste dit l’instant de la LISTE, jamais rien`, async ({ page }) => {
+      // Sans instant, le serveur ne vérifie rien : un message arrivé depuis la liste, jamais affiché, serait caché.
+      const corps: unknown[] = [];
+      await monter(page, { enAttente: false, corps, filEnPanne });
+      await page.getByTestId('ranger-dans').selectOption('attente');
+      await expect.poll(() => corps, { timeout: 10_000 }).toEqual([{ vuJusqua: CONV.curseur }]);
+    });
+  }
+
+  test('🔴 ranger n’efface pas un échec d’ENVOI encore affiché, seulement son propre refus', async ({ page }) => {
+    await monter(page, { controlOwner: 'app_human', enAttente: false, envoiRefuse: 'Le numéro est suspendu.' });
+    await page.getByTestId('zone-saisie').fill('Bonjour');
+    await page.getByTestId('bouton-envoyer').click();
+    await expect(page.getByText('Le numéro est suspendu.')).toBeVisible();
+    await page.getByTestId('ranger-dans').selectOption('traiter');
+    await expect(page.getByTestId('thread-traitee')).toBeVisible();
+    await expect(page.getByText('Le numéro est suspendu.')).toBeVisible();
+  });
+
+  test('🔴 un refus du serveur se LIT, et rien ne dit que la conversation est en attente', async ({ page }) => {
+    // Un échec de rangement se tait d'ordinaire ici ; celui-ci dit quoi faire (relire), il ne peut pas se perdre.
+    const refus = 'Le contact vient d’écrire : relisez la conversation avant de la mettre en attente.';
+    await monter(page, { controlOwner: 'app_human', enAttente: false, refus });
+    await page.getByTestId('ranger-dans').selectOption('attente');
+    await expect(page.getByText(refus)).toBeVisible();
+    await expect(page.getByTestId('thread-enAttente')).toHaveCount(0);
+    expect(await destinations(page)).toContain('En attente');
+    // Le geste suivant efface le refus : il ne parle plus de ce qu'on vient de faire.
+    await page.getByTestId('ranger-dans').selectOption('signaler');
+    await expect(page.getByText(refus)).toHaveCount(0);
+  });
+
+  test('🔴 depuis Archivé, la conversation ouverte garde ses gestes, sans « En attente » que le serveur refuserait', async ({ page }) => {
+    // Seule la SÉLECTION s'y réduit à « Désarchiver » (`destinationsEnLot`).
+    await monter(page, { dossier: 'archivees', enAttente: false });
+    expect(await destinations(page)).toEqual(['À traiter', 'Signalé', 'Désarchiver']);
+  });
+
+  test('depuis Archivé, une conversation signalée à la main propose « Ne plus signaler »', async ({ page }) => {
+    await monter(page, { dossier: 'archivees', enAttente: false, controlOwner: 'app_human', signaleeMain: true });
+    expect(await destinations(page)).toEqual(['Ne plus signaler', 'Désarchiver']);
+  });
+
+  test('🔴 une API d’avant « En attente » : ni geste ni pastille, « Traité » compris', async ({ page }) => {
+    // La console peut servir une API revenue en arrière : elle n'a pas la route, proposer le geste mènerait à un échec.
+    await monter(page, { controlOwner: 'app_human' });
+    expect(await destinations(page)).toEqual(['Traité', 'Marquer urgent', 'Signalé', 'Archivé']);
+    await page.getByTestId('ranger-dans').selectOption('traiter');
+    await expect(page.getByTestId('ranger-dans')).toBeEnabled();
+    expect((await destinations(page)).filter((d) => /attente/.test(d))).toEqual([]);
+    await expect(page.getByTestId('thread-enAttente')).toHaveCount(0);
+  });
+
   test('le menu retombe TOUJOURS sur son libellé : il déclenche une action, il ne porte pas un état', async ({ page }) => {
     // Laisser l'option choisie affichée ferait croire à un réglage, et re-choisir la même ne ferait rien.
     await monter(page);
@@ -190,7 +295,9 @@ const DEUX = [
 ];
 
 async function monterListe(page: import('@playwright/test').Page, opts: {
-  dossier?: string; conversations?: Array<(typeof DEUX)[number] & { traitee?: boolean }>; appels?: string[];
+  dossier?: string; conversations?: Array<(typeof DEUX)[number] & { traitee?: boolean; enAttente?: boolean }>; appels?: string[];
+  /** Le refus (409) opposé à « En attente », par conversation ; et les corps postés, par conversation. */
+  refus?: Record<string, string>; corps?: Record<string, unknown>;
 } = {}) {
   const appels = opts.appels ?? [];
   const liste = opts.conversations ?? DEUX;
@@ -205,6 +312,14 @@ async function monterListe(page: import('@playwright/test').Page, opts: {
     if (/\/(traiter|ne-plus-traiter)$/.test(url)) return json({ traitee: true });
     if (/\/prendre$/.test(url)) return json({ controlOwner: 'app_human' });
     if (/\/(archive|unarchive)$/.test(url)) return json({ archived: true });
+    const pose = /\/conversations\/(\w+)\/mettre-en-attente$/.exec(url)?.[1];
+    if (pose !== undefined) {
+      if (opts.corps) opts.corps[pose] = req.postDataJSON();
+      const refus = opts.refus?.[pose];
+      if (refus === undefined) return json({ enAttente: true });
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: refus, code: 'client_a_ecrit' }) });
+    }
+    if (/\/ne-plus-attendre$/.test(url)) return json({ enAttente: false });
     if (/\/conversations\?|\/conversations$/.test(url)) return json({ conversations: liste });
     if (url.includes('/users')) return json({ users: [] });
     if (url.includes('/unread-count')) return json({ count: 0 });
@@ -314,6 +429,55 @@ test.describe('Inbox : ranger une SÉLECTION', () => {
     await page.getByTestId('inbox-ranger-selection').selectOption('traiter');
     await finDuRangement(page);
     expect(appels.filter((a) => /POST .*\/traiter$/.test(a) && !/ne-plus-traiter$/.test(a)).length).toBe(2);
+  });
+
+  test('🔴 « En attente » en lot : chaque ligne part avec l’instant que la LISTE porte pour elle, sauf celles qui le sont déjà', async ({ page }) => {
+    const corps: Record<string, unknown> = {};
+    const liste = [
+      { ...DEUX[0], enAttente: false, curseur: '2026-09-09T10:00:00.111111Z' },
+      { ...DEUX[1], enAttente: false, curseur: '2026-09-09T09:00:00.222222Z' },
+      { ...CONV, id: 'c3', waId: '33600000003', profileName: 'Chloé', enAttente: true },
+    ];
+    await monterListe(page, { conversations: liste, corps });
+    expect(await destinations(page, 'inbox-ranger-selection')).toEqual(['À traiter', 'En attente', 'Ne plus mettre en attente', 'Traité', 'Signalé', 'Archivé']);
+    await page.getByTestId('inbox-ranger-selection').selectOption('attente');
+    await finDuRangement(page);
+    expect(corps).toEqual({ c1: { vuJusqua: '2026-09-09T10:00:00.111111Z' }, c2: { vuJusqua: '2026-09-09T09:00:00.222222Z' } });
+  });
+
+  test('🔴 une ligne refusée n’arrête pas les autres : elle est comptée à part, avec la raison du serveur', async ({ page }) => {
+    const raison = 'Le contact vient d’écrire : relisez la conversation avant de la mettre en attente.';
+    const corps: Record<string, unknown> = {};
+    await monterListe(page, { conversations: DEUX.map((c) => ({ ...c, enAttente: false })), corps, refus: { c1: raison } });
+    await page.getByTestId('inbox-ranger-selection').selectOption('attente');
+    await finDuRangement(page);
+    expect(Object.keys(corps)).toEqual(['c1', 'c2']);
+    await expect(page.getByText(`1 conversation(s) laissée(s) de côté. ${raison}`)).toBeVisible();
+    // Un refus n'est pas une panne : le compte des échecs ne s'y ajoute pas.
+    await expect(page.getByText(/n’ont pas pu être rangées/)).toHaveCount(0);
+  });
+
+  test('deux refus de raisons différentes : le compte, et où lire chacune', async ({ page }) => {
+    await monterListe(page, { conversations: DEUX.map((c) => ({ ...c, enAttente: false })), refus: { c1: 'Raison une.', c2: 'Raison deux.' } });
+    await page.getByTestId('inbox-ranger-selection').selectOption('attente');
+    await finDuRangement(page);
+    await expect(page.getByText('2 conversation(s) laissée(s) de côté. Mettez-les en attente une par une : la raison y est affichée.')).toBeVisible();
+    await expect(page.getByText(/Raison/)).toHaveCount(0);
+  });
+
+  test('🔴 « À traiter » en lot épargne les lignes EN ATTENTE, et le dit', async ({ page }) => {
+    const appels = await monterListe(page, { conversations: [{ ...DEUX[0], enAttente: true }, { ...DEUX[1], enAttente: false }] });
+    await page.getByTestId('inbox-ranger-selection').selectOption('a-traiter');
+    await finDuRangement(page);
+    expect(appels.filter((a) => /POST .*\/prendre$/.test(a)).map((a) => /(c\d)\/prendre$/.exec(a)?.[1])).toEqual(['c2']);
+    await expect(page.getByText(/1 conversation\(s\) « En attente » laissée\(s\) de côté/)).toBeVisible();
+  });
+
+  test('« Ne plus mettre en attente » en lot ne part que sur les lignes qui le sont', async ({ page }) => {
+    const appels = await monterListe(page, { conversations: [{ ...DEUX[0], enAttente: true }, { ...DEUX[1], enAttente: false }] });
+    await page.getByTestId('inbox-ranger-selection').selectOption('ne-plus-attendre');
+    await finDuRangement(page);
+    expect(appels.filter((a) => /POST .*\/ne-plus-attendre$/.test(a)).map((a) => /(c\d)\/ne-plus-attendre$/.exec(a)?.[1])).toEqual(['c1']);
   });
 
   test('le menu de la sélection retombe lui aussi sur son libellé', async ({ page }) => {
