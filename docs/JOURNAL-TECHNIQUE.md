@@ -8,7 +8,8 @@
 ## 2026-12-31 : le CSM virtuel dit ce qu'il va faire, et montre ce qu'il a fait
 
 Plan `docs/superpowers/plans/2026-12-31-csm-accord-lisible.md`. Cinq défauts de l'essai réel du 27 décembre (la relance de devis avec son
-PDF), causes relues sur les séances gardées en production, sans migration.
+PDF), causes relues sur les séances gardées en production, sans migration. Commits `4ff07ae2a` à `9330cf8d2`, API et workers en
+production par le run 52955028716, plugin 0.3.172. Reste l'essai réel, à partir du 1er janvier (budget de la clé d'IA).
 
 - **L'accord montrait du code.** Créer ou allumer une automation après avoir lu une conversation attend l'accord de l'admin (une lecture de
   tiers), et l'accord ne disait que « Je règle l'automation » au-dessus du JSON. Il dit maintenant le nom, le déclencheur, le scénario, le
