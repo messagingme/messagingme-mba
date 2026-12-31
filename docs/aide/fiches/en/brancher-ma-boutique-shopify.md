@@ -1,7 +1,7 @@
 ---
 description: Connect a Shopify store to WhatsApp from the console: order confirmation, shipping notice, abandoned checkout reminders, and their follow-up.
 slug: connect-my-shopify-store
-traduit_de: 3ce146
+traduit_de: 50c71b
 bouton_console: Connect Shopify in the console
 ---
 # Connect my Shopify store
@@ -62,8 +62,7 @@ a new template” and link its variables. Finally, “Publish”.
 
 The new text goes out as soon as Meta approves it; until then, the old one carries on. A template written from an
 automation belongs to it: do not reuse it elsewhere, it is deleted at Meta shortly after it is replaced. The first
-block itself cannot be deleted. The scenario opens right under its line, in a frame; “Close”, which stays visible at the
-top of the frame, folds it.
+block itself cannot be deleted. The scenario opens under the list of your automations; “Close” folds it.
 
 **6. Build the follow-up, if you want one.** After the first message, add blocks as in any scenario: a Wait block then a
 reminder, a template button that leads to an answer, a message that quotes a piece of the order’s data (“Shopify
@@ -108,13 +107,9 @@ reminders sent, the checkouts that turned into an order in time, and those waiti
 The **Abandoned checkout with AI agent** automation sends the same reminder, with one more button: “Vous avez une
 question ?” (“Have a question?”). The customer who taps it is taken care of right away by the AI agent you chose.
 
-You need an active AI agent: without one, the switch stays greyed out. If you have none, “Create an AI agent”, on the
-line, opens the dialogue right there: four questions, and your agent is active (“All options” leads to the AI Agent
-page). The reminder’s scenario then shows just below, ready and switched off: read it through, then switch it on. A
-reminder that already has its agent keeps it: the new agent is only offered to you.
-
-When you switch it on, the console asks which agent; you can change it later on the same line. Its message and its
-scenario are created for you, and Meta approves the message before the first send.
+You need an active AI agent: without one, the switch stays greyed out. When you switch it on, the console asks which
+one; you can change it later on the same line. Its message and its scenario are created for you, and Meta approves the
+message before the first send.
 
 The two checkout reminders do not run together: switching one on switches the other off, so that a checkout gets only
 one reminder. An advisor who already took the conversation keeps it. If the agent cannot answer (no AI credit left,
@@ -124,19 +119,6 @@ the agent, when the agent is no longer active, or when Meta has not approved the
 **Good to know.** The first name is optional at Shopify: many customers do not give it, especially before abandoning
 their checkout. A message that contains the first name still goes out, with “there” in its place (“Hello there”; “à
 vous” for a template in French).
-
-## An AI agent for incoming messages
-
-The last line of the page, **AI agent on incoming messages**, has an AI agent answer every message that neither a
-scenario, nor a keyword, nor your team is handling. It is the “Who answers the customer” setting of the Home screen, read
-and changed from here: changing one changes the other.
-
-Pick the agent, or create it right there, then when it answers: “at any time”, or “only when you are closed”. In the
-second case, during your business hours, messages go to your team, in “To handle”; “See and edit the hours” sets them
-without leaving the page.
-
-If another responder is in place (Meta’s agent, a scenario, your application), the line says so and asks you to confirm
-before replacing it. Switching the line off hands messages back to your team.
 
 ## A phone number required at checkout
 

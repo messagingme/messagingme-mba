@@ -1683,21 +1683,6 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   À SENS UNIQUE (une cible n'existe que dans son mode, jamais l'inverse) : refuser un mode `agent` sans agent ferait
   échouer la suppression d'un agent (leçon de 0144). Désactiver l'agent répondeur remet sa cible à nul et garde le
   mode (`oublierRepondeurSi`), d'où l'avertissement.
-- **La plage de l'agent IA répondeur** (`tenant_settings.repondeur_agent_plage`, migration 0401 : `toujours` ou `ferme`,
-  `PLAGES_AGENT` dans `web/lib/partage/repondeur-modes.ts`) ne vaut que sous le mode `agent` : `setRepondeur` écrit
-  `toujours` sous tout autre mode, et `lireRepondeur` ne la rend pas hors de ce mode. `ferme` : pendant les heures
-  d'ouverture de l'espace (`withinBusinessHours` sur `timezone` et `businessHours`), la voie de l'espace se lit
-  `equipe` ; fermé, l'agent répond. 🔴 Ce calcul n'existe qu'à UN endroit, `voieDeLEspace` (`src/inbox/fil.ts`), lu par
-  la remise ET par `remettreLeClicHorsParcours` : un lecteur de `modeEffectif` qui l'ignorerait confierait un message à
-  un agent qui ne part pas, pendant que `saufParcours` refuse le passage à l'équipe. Un écrit sans plage garde celle
-  en vigueur si le mode était déjà `agent`, sinon `toujours` (`plageEcrite`) : `set_default_responder` et le choix
-  gardé du bouton du oui n'en portent pas (écart déclaré dans `tests/parite/champs.ts`). Le passage à l'équipe d'un
-  agent hors plage ne pose PAS la marque d'escalade (`CAUSES.ouvert`) : passé le délai de reprise, la remise rend le
-  fil à l'agent au prochain message, une fois l'espace fermé. 🔴 Sans marque, c'est le lot du balayage qui garde la
-  conversation dans « À traiter » : dans un espace en plage `ferme`, `listHeldControl` écarte tout fil de l'équipe qui
-  attend une réponse (`ATTEND_UN_MESSAGE_SQL`, le prédicat même du dossier), jusqu'à la première réponse de l'équipe ou
-  son « Traité ». La règle ne vit que dans cette requête (`tests/integration/balayage-plage-agent.integration.test.ts`). L'agent qu'une campagne désigne
-  pour ses réponses répond à toute heure : la plage est celle du répondeur de l'ESPACE.
 - **Le seul écrivain du réglage** : `choisirRepondeur` (`src/repondeur/reglage.ts`), partagé par
   `PUT /tenants/:tenantId/repondeur`, admins seulement, et l'outil MCP `set_default_responder` (qui exige une personne
   et accepte encore l'ancienne forme `{ agent_id }` : un agent = `agent`, `null` = `mba` si l'agent de Meta est allumé,
@@ -3472,8 +3457,8 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   IA et l'agent de Meta la lisent dans l'historique de la conversation ; seul l'événement l'oublie.
   🔴 **Un clic ne va à un parcours d'événement que sur SON message.** Un clic qui cite un message d'un autre scénario, ou
   le premier message d'un événement FRÈRE (même bloc de départ, un autre `messageId`), n'est pas pour lui (décision 34) :
-  la remise le donne à la voie désignée (le répondeur de la campagne, sinon la voie de l'espace, `voieDeLEspace`, donc
-  `equipe` pour un agent hors de sa plage ; `remettreLeClicHorsParcours`, `src/inbox/fil.ts`). Une voie qui COEXISTE (agent IA, scénario répondeur, application :
+  la remise le donne à la voie désignée (le répondeur de la campagne, sinon le mode de l'espace ;
+  `remettreLeClicHorsParcours`, `src/inbox/fil.ts`). Une voie qui COEXISTE (agent IA, scénario répondeur, application :
   `VOIES_QUI_COEXISTENT`) le prend et le parcours continue d'attendre ; sinon (agent de Meta, équipe), le parcours
   s'ARRÊTE par son origine et la remise leur donne le clic : jamais deux maîtres du fil. Deux parcours peuvent attendre
   ensemble : un clic va à celui qui attend sur le bloc du message cité (`findWaitingSurBloc`).
@@ -3874,8 +3859,6 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   parcours en attente, numéro bloqué), puis : `mba` confie à Meta ; `agent` et `scenario` passent les gardes d'un
   robot (redélivrance, réaction seule, fil de test, contact désabonné ou bloqué, numéro) et démarrent l'agent IA ou
   le scénario (`DepsControleDuFil.repondeur`, REQUIS, liaison tardive du socle) ; `equipe` passe le fil à l'équipe.
-  Le mode lu est la VOIE de l'espace (`voieDeLEspace`) : un agent en plage `ferme`, espace ouvert, se lit `equipe`, et
-  le fil passe à l'équipe (une demande s'ouvre, dans « À traiter »), sans la marque d'escalade.
   Un fil de l'équipe dont le délai est écoulé revient d'abord à `app_workflow` pour un robot (son lancement ne le
   prend jamais à un opérateur). Une RÉACTION ne démarre rien (`reactionsSeules`, lu sur le TYPE par la remise, jamais
   sur un texte vide, puisque le message « à côté » confié plus bas arrive sans texte). Si le robot ne peut pas
@@ -4315,11 +4298,6 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
   Ces gestes se journalisent (`shopify.pause`, `shopify.reprise`, `shopify.ligne`). 🔴 `reglerLigne` avec `actif: true`
   sur une ligne DÉJÀ allumée (la console renvoie `actif: true` avec un nouveau délai du panier, `set_shopify_message`
   avec `active` true) la laisse allumée, sans refus ni proposition : seul `actif: false` mène à l'extinction ;
-  🔴 `reglerLigne` avec `preparer: true` (`PUT .../integrations/shopify/lignes/checkout_abandoned_agent`, console
-  seulement, écart déclaré dans `tests/parite/champs.ts`) fait naître la relance avec agent ÉTEINTE : sa ligne, son
-  message standard et l'agent donné, sans rien allumer. Il exige `actif: false`, cette ligne-là et aucun délai (400
-  sinon), et ne touche ni une ligne allumée ni une ligne dont le scénario a déjà son bloc Agent IA (`aDejaSonAgent`,
-  qui compare le rayon du scénario) : créer un agent depuis la page ne remplace jamais celui d'une relance ;
 - 🔴 **L'ATTESTATION DU CONSENTEMENT DES CLIENTS** (décision de Julien du 2026-11-20, plan
   `docs/superpowers/plans/2026-11-20-shopify-attestation-consentement.md`, migration 0305) : `shopify_attestations` est
   un historique en AJOUT SEUL (espace, boutique, `coche`, la phrase `texte` mot pour mot, `par` sans clé étrangère,
@@ -12089,7 +12067,7 @@ avec elle) garde son test de parité.
 | `src/pubs/publicites.pg.ts` -> `coutParPub` | 🔴 le coût par engagé des publicités sur une PÉRIODE (carte Coûts) : la dépense des jours de la période (`pubs_depense_jour`, 0198) et les PERSONNES arrivées par la campagne dans la période. Un engagé a cliqué PUIS écrit, ce n'est pas un prospect qualifié. Les jours sont ceux du compte publicitaire, les arrivées bornées à l'heure de Paris |
 | `src/crm/transition-consentement.ts` | 🔴 LA transition du consentement WhatsApp d'une fiche : qui lève un STOP (`LEVE_UN_STOP`, par autorité typée), ce que deviennent statut, `opt_out_at` et `opt_in_source`, et qui est passé à `opted_out` (à annoncer). Les six écritures de `PgContactStore` la composent (`affectationsDUpsert`, `ecritureDuConsentement`) ; une septième copie divergerait, comme deux l'ont fait (738a7c3d) |
 | `src/crm/contact-store.pg.ts` -> `projectionPourTiers` | 🔴 la fiche projetée pour tout ce qui sort vers un tiers (connecteur, opt-out poussé, relais de l'agent de Meta, `mba_lire_contact`) : nom, tags, champs, JAMAIS le numéro, le BSUID ni l'opt-in |
-| `src/repondeur/mode.ts` -> `MODES_REPONDEUR`, `modeEffectif`, `leMbaRepond`, `standbyPourNous`, `PLAGES_AGENT`, `plageEcrite` | 🔴 la liste des modes (dans `web/lib/partage/repondeur-modes.ts`, partagée avec la console ; miroir du CHECK de 0217) et les trois questions qu'on lui pose : le mode qui s'applique, « le MBA est-il le répondeur ? », « un standby hors liste est-il pour nous ? ». Des `switch` sans `default`. Et la plage de l'agent répondeur (miroir du CHECK de 0401), avec la règle d'un écrit qui n'en donne pas |
+| `src/repondeur/mode.ts` -> `MODES_REPONDEUR`, `modeEffectif`, `leMbaRepond`, `standbyPourNous` | 🔴 la liste des modes (dans `web/lib/partage/repondeur-modes.ts`, partagée avec la console ; miroir du CHECK de 0217) et les trois questions qu'on lui pose : le mode qui s'applique, « le MBA est-il le répondeur ? », « un standby hors liste est-il pour nous ? ». Des `switch` sans `default` |
 | `src/repondeur/mode.ts` -> `reglagesSousLOffre` | les réglages d'un espace lus SOUS SON OFFRE (les deux lectures, puis `sousLOffre`) : le point de passage de quiconque confie un contact, pour qu'aucun ne lise un `mbaEnabled` brut |
 | `src/repondeur/reglage.ts` -> `choisirRepondeur` | 🔴 le seul geste qui règle qui répond au client, pour la console et le MCP : cible vérifiée (agent actif et modèle, scénario publié, agent de Meta configurable et allumé au besoin), réglage écrit AVANT tout effet, puis, en quittant le mode `mba`, sa liste vidée et ses fils `mba` rendus aux robots, ligne d'historique |
 | `src/workflow/lancements.ts` -> `creerLancements`, `POLITIQUE_DE_LANCEMENT` | 🔴 le seul chemin pour démarrer un parcours : un TYPE de lancement (liste fermée) et sa politique (reprise du fil, publication des étiquettes, graphe joué, garde de fenêtre, garde marketing), lue par `WorkflowExecutor.demarrer`. Un câblage choisit un type, jamais un réglage ; `tests/workflow-lancements.test.ts` exécute la table |
@@ -12110,9 +12088,7 @@ avec elle) garde son test de parité.
 | `web/lib/ui.ts` -> `DOT_HEX` | la couleur d'une pastille de statut, en hexadécimal DIRECT : une classe `bg-<couleur>-500` calculée n'est pas vue par le balayage de Tailwind, donc absente du CSS, donc la pastille sort sans couleur |
 | `web/lib/couleurs.ts` | la palette : `brand` seul accent, `ink` neutres, une teinte par état (`danger`, `alerte`, `succes`, nuances 50 à 900, `DEFAULT` = la nuance lisible en texte sur blanc). `tailwind.config.ts` la lit ; le canevas, les pastilles et les graphiques l'importent au lieu d'écrire un hexadécimal. Texte gris : 900 courant, 500 secondaire. `ink-400` est réservé aux icônes, aux indications de saisie, aux états désactivés et à « n/d ». Un texte blanc se pose sur `brand-600`, jamais sur `brand-500` |
 | `web/tailwind.config.ts` | TROIS rayons (`controle`, `carte`, `full`, plus `none`). Le thème est remplacé, pas étendu : `rounded-lg` ne génère plus rien. DEUX largeurs de contenu : `max-w-liste` (72rem), `max-w-formulaire` (48rem) ; une page qui déplie un scénario (automations Shopify et HubSpot) ôte la première par `AppShell pleineLargeur`, sans troisième classe. Tenu par `tests/web-formes.test.ts` |
-| `web/components/ScenarioOuvert.tsx` -> `ScenarioOuvert`, `ScenarioDeLAutomation` | le builder d'un scénario, où qu'il s'ouvre : la page des scénarios, ou déplié en accordéon sous la ligne d'une automation Shopify, HubSpot ou WooCommerce (un seul à la fois, « Fermer » le replie ; `ScenarioSansCadre` quand un cadre l'entoure déjà). Il lit ce que le builder gouverne (réglages, boîtes d'envoi, agents IA actifs, membres, appels API). Les liens « Ouvrir le scénario » gardent `/workflows?open=<id>` pour un nouvel onglet ; un clic simple déplie sur place (`clicSurPlace`, `web/lib/ouvrir-sur-place.ts`) |
-| `web/components/AccordeonDeLigne.tsx` -> `AccordeonDeLigne`, `LibelleDAccordeon` | le cadre qui se déplie sous la ligne d'une liste : bandeau collé en haut avec « Fermer », second « Fermer » au pied, et le libellé du lien de la ligne qui s'inverse. Sert le scénario d'une automation et la création d'un agent IA sur place ; sans `overflow-hidden`, sinon le bandeau ne colle plus |
-| `web/components/ChoixPlageAgent.tsx` -> `ChoixPlageAgent` | « Quand répond-il ? » : la plage de l'agent IA répondeur et, sur place, les heures d'ouverture de l'espace. Le seul rendu de ce choix, pour la carte de l'Accueil (`QuiRepond`) et la ligne « Agent IA sur les messages entrants » de la page Shopify (`LigneAgentEntrants`), qui lisent et écrivent le même `GET`/`PUT /repondeur` |
+| `web/components/ScenarioOuvert.tsx` -> `ScenarioOuvert`, `ScenarioDeLAutomation` | le builder d'un scénario, où qu'il s'ouvre : la page des scénarios, ou déplié sous la liste des automations Shopify et HubSpot (un seul à la fois, « Fermer » le replie). Il lit ce que le builder gouverne (réglages, boîtes d'envoi, agents IA actifs, membres, appels API). Les liens « Ouvrir le scénario » gardent `/workflows?open=<id>` pour un nouvel onglet ; un clic simple déplie sur place (`clicSurPlace`, `web/lib/ouvrir-sur-place.ts`) |
 | `web/components/TestDeScenario.tsx` -> `useTestDeScenario` | le lien de test d'un scénario ou d'un bloc, pour la liste comme pour le scénario ouvert. 🔴 Le SEUL endroit qui compose le mot `jeton.<bloc>` : le serveur le relit par égalité, et `tests/web-jeton-test-parite.test.ts` lit CE fichier |
 | `web/components/Icone.tsx` | les icônes (Phosphor), par leur nom. Seul importeur de `@phosphor-icons/react`, épaisseur `regular` unique, une taille par contexte (`nav`, `ligne`, `petite`, `mini`, `grande`). `lib/nav.ts`, `nodeMeta.ts` et `rcs-boutons.ts` désignent une icône par son NOM. Tenu par `tests/web-icones.test.ts` |
 | `web/components/Modale.tsx` | LA fenêtre modale : dialogue, Échap (fenêtre du dessus seulement), clic sur le voile, focus rendu à la fermeture ; `pied`, `testId`, `fermeture="boutons"` pour une fenêtre dont la fermeture perd un travail. Aucun autre voile `fixed inset-0` que `VoileMenu` et `VoileTiroir` (`Flottant.tsx`) |
