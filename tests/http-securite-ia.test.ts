@@ -49,7 +49,7 @@ function app(depart: FrequenceMentionIa | null = null) {
     reglages: {
       ...reglagesDepInertes,
       get: async () => ({
-        mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false,
+        mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, repondeurAgentPlage: 'toujours', hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false,
         controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: false, hubspotActif: false, optoutRequestId: null, mentionIaFrequence: courant,
         timezone: 'Europe/Paris', businessHours: {}, prix: GRILLE_DEFAUT,
       }),

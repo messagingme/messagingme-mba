@@ -12,7 +12,7 @@ import { modifierAgent } from '../src/agent/gestion';
 import type { AgentComplet, PatchAgent } from '../src/agent/agent-store';
 import { ficheVide } from '../src/agent/fiche';
 import type { LigneHistorique } from '../src/reglages/historique';
-import { modeEffectif, type ModeRepondeur } from '../src/repondeur/mode';
+import { modeEffectif, type ModeRepondeur, type PlageAgent } from '../src/repondeur/mode';
 import { audienceVoulue } from '../src/mba/audience';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import { agentsInertes } from './routes-inertes';
@@ -46,7 +46,7 @@ const GRAPHE: WorkflowGraph = { nodes: [{ id: 'q', type: 'quick_message', positi
 
 interface EtatReglage {
   mbaEnabled: boolean; repondeurMode: ModeRepondeur; repondeurAgentId: string | null; repondeurWorkflowId: string | null;
-  repondeurAdresseId: string | null; repondeurDelaiScenarioS: number;
+  repondeurAdresseId: string | null; repondeurDelaiScenarioS: number; repondeurAgentPlage: PlageAgent;
 }
 
 /** Le réglage et ses dépendances en mémoire, chaque geste noté dans l'ordre. */
@@ -57,6 +57,7 @@ function monter(o: {
 } = {}) {
   const etat: EtatReglage = {
     mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400,
+    repondeurAgentPlage: 'toujours',
     ...o.etat,
   };
   const journal: string[] = [];
@@ -83,6 +84,8 @@ function monter(o: {
         etat.repondeurWorkflowId = c.mode === 'scenario' ? c.workflowId : null;
         etat.repondeurAdresseId = c.mode === 'application' ? c.adresseId : null;
         if (c.mode === 'scenario') etat.repondeurDelaiScenarioS = c.delaiS;
+        // Comme le vrai magasin (`tests/settings-poser.test.ts`) : tout autre mode la remet à « toujours ».
+        etat.repondeurAgentPlage = c.mode === 'agent' ? c.plage : 'toujours';
       },
     },
     gatewayDisponible: o.gateway ?? true,
@@ -206,7 +209,7 @@ describe('choisirRepondeur : chaque passage de mode, dans les deux sens', () => 
   it('🔴 équipe → agent IA : AUCUN appel chez Meta, le réglage seul, et sa ligne d’historique sur l’agent', async () => {
     const m = monter();
     const r = await choisir(m, { mode: 'agent', agentId: AG });
-    expect(r).toEqual({ ok: true, valeur: { mode: 'agent', agentId: AG, workflowId: null, adresseId: null, delaiS: 86400, agentDeMetaAllume: false, liste: { retires: 0, refuses: 0 } } });
+    expect(r).toEqual({ ok: true, valeur: { mode: 'agent', agentId: AG, workflowId: null, adresseId: null, delaiS: 86400, agentPlage: 'toujours', agentDeMetaAllume: false, liste: { retires: 0, refuses: 0 } } });
     expect(m.journal).toEqual(['reglage:agent']);
     expect(m.lignes).toMatchObject([{ surface: 'agent', surfaceId: AG, element: 'repondeur', libelle: 'Qui répond au client : l’agent IA Léa', acteurId: 'u1' }]);
   });
@@ -301,6 +304,53 @@ describe('choisirRepondeur : chaque passage de mode, dans les deux sens', () => 
   });
 });
 
+describe('la plage de l’agent répondeur : à toute heure, ou seulement espace fermé (0401, Julien, 2026-12-31)', () => {
+  it('🔴 changer SEULEMENT la plage s’écrit : le même agent passe de « toujours » à « fermé », et l’historique le dit', async () => {
+    const m = monter({ etat: { repondeurMode: 'agent', repondeurAgentId: AG } });
+    expect(await choisir(m, { mode: 'agent', agentId: AG, plage: 'ferme' })).toMatchObject({ ok: true, valeur: { mode: 'agent', agentId: AG, agentPlage: 'ferme' } });
+    expect(m.journal).toEqual(['reglage:agent']);
+    expect(m.etat.repondeurAgentPlage).toBe('ferme');
+    expect(m.lignes[0]).toMatchObject({
+      libelle: 'Qui répond au client : l’agent IA Léa (seulement quand l’espace est fermé)', avant: { plage: 'toujours' }, apres: { plage: 'ferme' },
+    });
+    // Le redire ne réécrit rien, et le retour à « toujours » s'écrit lui aussi.
+    await choisir(m, { mode: 'agent', agentId: AG, plage: 'ferme' });
+    expect(m.journal).toEqual(['reglage:agent']);
+    await choisir(m, { mode: 'agent', agentId: AG, plage: 'toujours' });
+    expect([m.journal.length, m.etat.repondeurAgentPlage]).toEqual([2, 'toujours']);
+  });
+
+  it('🔴 une demande SANS plage (console ancienne, outil MCP) garde celle en vigueur quand le mode reste `agent`', async () => {
+    // Le même agent, sans la redire : déjà en vigueur, rien n'est écrit, « fermé » reste.
+    const m = monter({ etat: { repondeurMode: 'agent', repondeurAgentId: AG, repondeurAgentPlage: 'ferme' } });
+    expect(await choisir(m, { mode: 'agent', agentId: AG })).toMatchObject({ ok: true, valeur: { agentPlage: 'ferme' } });
+    expect([m.journal, m.etat.repondeurAgentPlage]).toEqual([[], 'ferme']);
+    // Un autre agent que celui (supprimé) du mode : l'écriture garde « fermé ».
+    const n = monter({ etat: { repondeurMode: 'agent', repondeurAgentId: null, repondeurAgentPlage: 'ferme' } });
+    expect(await choisir(n, { mode: 'agent', agentId: AG })).toMatchObject({ ok: true, valeur: { agentPlage: 'ferme' } });
+    expect([n.journal, n.etat.repondeurAgentPlage]).toEqual([['reglage:agent'], 'ferme']);
+  });
+
+  it('🔴 venu d’un autre mode sans la dire : « toujours » ; et quitter le mode `agent` la remet à « toujours »', async () => {
+    // Une plage restée d'un passé ne ressort pas : le mode n'était pas `agent`.
+    const m = monter({ etat: { repondeurMode: 'equipe', repondeurAgentPlage: 'ferme' } });
+    expect(await choisir(m, { mode: 'agent', agentId: AG })).toMatchObject({ ok: true, valeur: { agentPlage: 'toujours' } });
+    expect(m.etat.repondeurAgentPlage).toBe('toujours');
+    await choisir(m, { mode: 'agent', agentId: AG, plage: 'ferme' });
+    expect(await choisir(m, { mode: 'equipe' })).toMatchObject({ ok: true, valeur: { mode: 'equipe', agentPlage: null } });
+    expect(m.etat.repondeurAgentPlage).toBe('toujours');
+  });
+
+  it('le mode ne change pas avec la plage : `modeEffectif` reste `agent`, et la lecture rend la plage écrite', async () => {
+    const m = monter({ etat: { repondeurMode: 'agent', repondeurAgentId: AG, repondeurAgentPlage: 'ferme' } });
+    expect(modeEffectif(m.etat)).toBe('agent');
+    expect(await lireRepondeur(m.deps, T, async () => [{ id: AG, label: 'Léa' }])).toMatchObject({ mode: 'agent', modeEffectif: 'agent', agentPlage: 'ferme' });
+    // Hors du mode `agent`, une plage restée d'un passé ne se lit pas : l'écran ne la présélectionne pas au retour.
+    const orpheline = monter({ etat: { mbaEnabled: true, repondeurMode: 'mba', repondeurAgentPlage: 'ferme' } });
+    expect((await lireRepondeur(orpheline.deps, T, async () => [])).agentPlage).toBe('toujours');
+  });
+});
+
 describe('choisirRepondeur : les refus n’écrivent RIEN', () => {
   it('🔴 un agent en brouillon, désactivé, inconnu ou mal formé', async () => {
     for (const [o, agent, statut] of [
@@ -371,7 +421,7 @@ describe('choisirRepondeur : les refus n’écrivent RIEN', () => {
   it('jugerChoix juge sans rien écrire, ni chez Meta ni chez nous : ce que le choix écrirait, et le nom de sa cible', async () => {
     const m = monter();
     expect(await jugerChoix(m.deps, T, { mode: 'agent', agentId: AG }, m.etat))
-      .toEqual({ ok: true, valeur: { ecrit: { mode: 'agent', agentId: AG }, libelle: 'l’agent IA Léa', nom: 'Léa' } });
+      .toEqual({ ok: true, valeur: { ecrit: { mode: 'agent', agentId: AG, plage: 'toujours' }, libelle: 'l’agent IA Léa', nom: 'Léa' } });
     expect(await jugerChoix(m.deps, T, { mode: 'scenario', workflowId: WF }, m.etat))
       .toMatchObject({ ok: true, valeur: { ecrit: { mode: 'scenario', workflowId: WF, delaiS: 86400 }, nom: 'Bienvenue' } });
     expect(await jugerChoix(m.deps, T, { mode: 'mba' }, m.etat)).toMatchObject({ ok: true, valeur: { ecrit: { mode: 'mba' }, nom: null } });
@@ -522,7 +572,7 @@ describe('GET et PUT /tenants/:tenantId/repondeur', () => {
     const res = await srv.inject({ method: 'GET', url: `/tenants/${T}/repondeur`, ...h(admin) });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      mode: 'agent', modeEffectif: 'equipe', agentId: null, workflowId: null, adresseId: null, delaiS: 86400,
+      mode: 'agent', modeEffectif: 'equipe', agentId: null, workflowId: null, adresseId: null, delaiS: 86400, agentPlage: 'toujours',
       mbaAllume: false, mbaConfigurable: true, modeleDisponible: true,
       agentsActifs: [{ id: AG, label: 'Léa' }], scenariosPublies: [{ id: WF, name: 'Bienvenue' }], adressesActives: [],
     });
@@ -532,7 +582,7 @@ describe('GET et PUT /tenants/:tenantId/repondeur', () => {
     const { m, srv } = serveur();
     const res = await srv.inject({ method: 'PUT', url: `/tenants/${T}/repondeur`, ...h(admin), payload: { mode: 'scenario', workflowId: WF, delaiHeures: 48 } });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ mode: 'scenario', agentId: null, workflowId: WF, adresseId: null, delaiS: 172800, agentDeMetaAllume: false, liste: { retires: 3, refuses: 1 } });
+    expect(res.json()).toEqual({ mode: 'scenario', agentId: null, workflowId: WF, adresseId: null, delaiS: 172800, agentPlage: null, agentDeMetaAllume: false, liste: { retires: 3, refuses: 1 } });
     expect(m.lignes[0]).toMatchObject({ origine: 'formulaire', acteurId: 'u1' });
   });
 
@@ -553,6 +603,15 @@ describe('GET et PUT /tenants/:tenantId/repondeur', () => {
     const r = await srv.inject({ method: 'PUT', url: `/tenants/${T}/repondeur`, ...h(admin), payload: { mode: 'agent', agentId: AUTRE } });
     expect(r.statusCode).toBe(404);
     expect(r.json()).toEqual({ error: 'agent introuvable' });
+  });
+
+  it('🔴 PUT accepte la plage avec le mode `agent`, et refuse une valeur hors de ses deux (400)', async () => {
+    const { m, srv } = serveur({ mbaEnabled: false, repondeurMode: 'equipe' });
+    const ok = await srv.inject({ method: 'PUT', url: `/tenants/${T}/repondeur`, ...h(admin), payload: { mode: 'agent', agentId: AG, plage: 'ferme' } });
+    expect([ok.statusCode, ok.json().agentPlage, m.etat.repondeurAgentPlage]).toEqual([200, 'ferme', 'ferme']);
+    const refus = await srv.inject({ method: 'PUT', url: `/tenants/${T}/repondeur`, ...h(admin), payload: { mode: 'agent', agentId: AG, plage: 'la nuit' } });
+    expect(refus.statusCode).toBe(400);
+    expect(m.etat.repondeurAgentPlage).toBe('ferme');
   });
 
   it('un agent IA choisi : la liste des agents le rend ensuite comme répondeur', async () => {

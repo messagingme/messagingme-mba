@@ -213,16 +213,45 @@ async function poserLAgent(deps: DepsLignesShopify, tenantId: string, evenement:
   if (brouillon !== null) await deps.workflows.update(wf.id, tenantId, { graph: brouillon });
 }
 
+/** Le scénario de la ligne porte-t-il déjà son bloc Agent IA, en ligne, dans une version programmée ou au brouillon ? */
+async function aDejaSonAgent(deps: DepsLignesShopify, tenantId: string, ligne: LigneShopify): Promise<boolean> {
+  const wf = await deps.workflows.getById(ligne.workflowId, tenantId);
+  if (wf === null || wf.rayon !== 'shopify') return false;
+  const porte = (g: WorkflowGraph | null | undefined): boolean => g?.nodes.some((n) => n.id === BLOC_AGENT_PANIER && n.type === 'agent') === true;
+  return porte(wf.graph) || porte(wf.draftGraph) || porte((await deps.workflows.publicationProgrammee(wf.id, tenantId))?.graphe);
+}
+
+/**
+ * La ligne et son scénario, prêts sans rien allumer : le chemin commun de l'allumage et de la préparation.
+ */
+async function preparerLaLigne(deps: DepsLignesShopify, tenantId: string, evenement: AutomationShopify, par: string | null, agent: AgentResume | null): Promise<void> {
+  await assurerLigne(deps, tenantId, evenement, par);
+  // Un cas encore vide (création sautée au branchement, boutique branchée avant le 2026-11-20) reçoit son message
+  // standard ; un cas qui a son message n'est pas touché. Jamais levé : l'allumage passe.
+  await proposerMessageStandard(deps, tenantId, evenement, par, agent);
+  // Le scénario avait déjà son message (rallumage) : seul l'agent de son bloc change, s'il en a un.
+  if (agent !== null) await poserLAgent(deps, tenantId, evenement, agent);
+}
+
 /**
  * L'interrupteur d'une ligne (et le délai du panier). Allumer crée la ligne si elle manque ; éteindre arrête ses parcours.
  * Éteindre une automation qui n'a pas de ligne ne crée rien et rend `null` : elle est déjà éteinte.
+ *
+ * 🔴 `preparer` (fenêtre « Votre agent IA » de la console, 2026-12-31) : la relance avec agent IA naît ÉTEINTE avec son
+ * scénario complet, pour que le marchand le voie avant d'allumer, comme les trois autres lignes au branchement. Elle ne
+ * peut RIEN allumer ni éteindre (`actif` doit être faux, et une ligne allumée n'est pas touchée) : ni l'attestation ni la
+ * filière ne sont donc exigées, comme au branchement. Seule la route de la console la porte, jamais l'outil MCP.
  */
 export async function reglerLigne(
-  deps: DepsLignesShopify, tenantId: string, evenement: AutomationShopify, r: { actif: boolean; delaiMinutes?: number; agentId?: string },
+  deps: DepsLignesShopify, tenantId: string, evenement: AutomationShopify,
+  r: { actif: boolean; delaiMinutes?: number; agentId?: string; preparer?: boolean },
   par: string | null,
 ): Promise<Issue<LigneShopify | null>> {
   if (r.agentId !== undefined && evenement !== LIGNE_PANIER_AGENT) {
     return refus(400, 'agentId : pour la relance de panier avec agent IA seulement.');
+  }
+  if (r.preparer === true && (evenement !== LIGNE_PANIER_AGENT || r.actif || r.delaiMinutes !== undefined)) {
+    return refus(400, 'preparer : pour la relance de panier avec agent IA seulement, avec actif à faux et son agentId, sans délai.');
   }
   if (r.delaiMinutes !== undefined && (!LIGNES_DU_PANIER.includes(evenement) || !Number.isInteger(r.delaiMinutes)
     || r.delaiMinutes < DELAI_PANIER_MIN || r.delaiMinutes > DELAI_PANIER_MAX)) {
@@ -230,6 +259,19 @@ export async function reglerLigne(
   }
   const b = await boutiqueConnectee(deps, tenantId);
   if (!b.ok) return b;
+  if (r.preparer === true) {
+    const choisi = await agentChoisi(deps, tenantId, r.agentId);
+    if (!choisi.ok) return choisi;
+    // 🔴 Elle ne remplace RIEN (relecture du 2026-12-31) : une ligne allumée garde sa voix, et une ligne éteinte dont le
+    // scénario a déjà son bloc Agent IA garde son agent. C'est le geste du marchand qui le change (« Changer d'agent »,
+    // ou le choix de l'allumage), jamais la création d'un autre agent. La console le sait aussi, mais sur un état lu
+    // plus tôt : la garde est ici.
+    const existante = await deps.store.ligne(tenantId, evenement);
+    if (existante === null || (!existante.actif && !(await aDejaSonAgent(deps, tenantId, existante)))) {
+      await preparerLaLigne(deps, tenantId, evenement, par, choisi.valeur);
+    }
+    return { ok: true, valeur: await deps.store.ligne(tenantId, evenement) };
+  }
   if (r.actif) {
     const dejaAllumee = (await deps.store.ligne(tenantId, evenement))?.actif === true;
     // La relance avec agent IA : l'agent est DEMANDÉ à l'allumage (Julien, 2026-11-20), puis peut changer ligne allumée.
@@ -248,12 +290,7 @@ export async function reglerLigne(
       if ((await deps.filiere(tenantId)) === 'application') return refus(409, PHRASE_SHOPIFY_QR_CODE);
       // Sans l'attestation du consentement des clients en vigueur, rien ne s'allume (Julien, 2026-11-20).
       if ((await attestationEnVigueur(deps, tenantId, b.valeur.domaine)) === null) return refus(409, PHRASE_ATTESTATION_REQUISE);
-      await assurerLigne(deps, tenantId, evenement, par);
-      // Un cas encore vide (création sautée au branchement, boutique branchée avant le 2026-11-20) reçoit son message
-      // standard ; un cas qui a son message n'est pas touché. Jamais levé : l'allumage passe.
-      await proposerMessageStandard(deps, tenantId, evenement, par, agent);
-      // Le scénario avait déjà son message (rallumage) : seul l'agent de son bloc change, s'il en a un.
-      if (agent !== null) await poserLAgent(deps, tenantId, evenement, agent);
+      await preparerLaLigne(deps, tenantId, evenement, par, agent);
       // 🔴 Les deux relances du panier sont EXCLUSIVES (Julien, 2026-11-20) : l'allumage éteint l'autre dans sa transaction,
       // et ses parcours s'arrêtent tout de suite (même origine : ceux du panier), avant que la nouvelle n'en ait un.
       const autre = autreRelanceDuPanier(evenement);

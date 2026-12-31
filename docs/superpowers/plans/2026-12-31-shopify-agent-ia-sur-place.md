@@ -38,9 +38,10 @@ d'accordéon commun. Les heures entrent dans le réglage existant « Qui répond
    `tests/repondeur-reglage.test.ts`.
 2. Une demande sans plage (console ancienne, outil MCP) ne remet pas `ferme` à `toujours` quand le mode reste `agent`, et
    repart de `toujours` quand on vient d'un autre mode. Même fichier de test.
-3. La plage préparée par `set_default_responder` survit jusqu'au clic du bouton du oui. Test dans
-   `tests/mcp-agent.test.ts`.
-4. L'agent désigné par une CAMPAGNE répond à toute heure, plage `ferme` ou non. Test dans `tests/fil.test.ts`.
+3. Un répondeur préparé depuis Claude (`set_default_responder`, le bouton du oui) ne porte PAS de plage : au clic, celle
+   en vigueur vaut (`dejaEnVigueur`, `plageEcrite`), et l'empreinte des boutons déjà préparés ne change pas.
+4. L'agent désigné par une CAMPAGNE répond à toute heure, plage `ferme` ou non. Test dans
+   `tests/fil-plage-agent.test.ts`.
 5. Un fil que l'équipe tient depuis moins que son délai reste à l'équipe, fermé ou non ; passé le délai et fermé, l'agent
    le prend ; le passage « ouvert » ne pose pas la marque d'escalade. Même fichier.
 
@@ -114,9 +115,11 @@ refusé en 400 (`corpsLigne` est strict) : elle le tolère (le scénario n'appar
   plage `ferme` et espace ouvert à cet instant (`withinBusinessHours`, fuseau et heures de l'espace) : `aLEquipe` sous
   une cause neuve, SANS escalade, avant `reprendreALEquipe`. Des heures illisibles valent « fermé » : l'agent répond.
 - `src/http/agents.ts` : `corpsQuiRepond` accepte `plage` avec le mode `agent` ; `GET` la rend.
-- `src/mcp/outils-agent.ts`, `src/mcp/bouton-du-oui.ts`, `src/mise-en-ligne/repondeur.ts` : `set_default_responder`
-  gagne `plage_agent` (`toujours`, `ferme`), portée jusqu'au clic ; description, puis `npm run doc:md` et
-  `npm run vitrine:cas`.
+- `src/mise-en-ligne/repondeur.ts` : le bouton du oui compare par `dejaEnVigueur` (le choix gardé d'un agent n'a pas de
+  plage). 🔴 Le paramètre `plage_agent` de `set_default_responder` est REPORTÉ à un lot à part (décidé en construisant, le
+  2026-12-31) : le choix préparé entre dans l'empreinte d'un bouton que l'administrateur n'a pas encore cliqué, et sa
+  description régénère la doc, la vitrine et le plugin. D'ici là, depuis Claude, un agent répondeur garde la plage en
+  vigueur ; elle se règle dans la console.
 - Tests : ceux de « Ce que la relecture doit chercher », `tests/migration-<numéro>.test.ts`, la route
   (`tests/http-agents.test.ts`), et la remise mutée dans les deux sens (retirer la garde de plage fait échouer le cas
   « ouvert »).
@@ -139,6 +142,7 @@ refusé en 400 (`corpsLigne` est strict) : elle le tolère (le scénario n'appar
   `npm run aide:carte` si la barre bouge, la skill `shopify` du plugin et sa version, `todo.md` (le besoin « Répondre
   hors horaires » du CSM à réécrire sur la plage).
 
-**Livraison :** migration seule poussée et appliquée (`migration=avant`), relue en base point par point ; puis l'API ;
-puis la console ; `aide:charger` et le plugin après. Le journal reçoit le récit de la migration dans le commit qui la
-déploie.
+**Livraison :** les lots 2 et 3 partent ENSEMBLE, sur un arbre réuni : un commit du serveur (la migration, le geste
+`preparer`, la plage) déployé en `migration=avant` et relu en base point par point, puis un commit de la console poussé
+après le déploiement ; une seule approbation de Julien. `aide:charger` et le plugin après. Le journal reçoit le récit de
+la migration dans le commit qui la déploie.

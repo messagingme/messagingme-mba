@@ -5,7 +5,8 @@ import type { ControlOwner } from '../src/inbox/store.pg';
 import { MetaApiError } from '../src/meta/errors';
 import type { IssueRepondeur } from '../src/repondeur/demarrer';
 import type { IssueLancementScenario, IssueReclamation } from '../src/repondeur/scenario';
-import type { ModeRepondeur } from '../src/repondeur/mode';
+import type { ModeRepondeur, PlageAgent } from '../src/repondeur/mode';
+import type { BusinessHours } from '../src/workflow/conditions';
 import { DROITS, type Offre } from '../src/offres/offres';
 import type { RepondeurDeLaReponse } from '../src/campaign/etages';
 import type { BoutonApresParcours } from '../src/workflow/bouton-apres-parcours';
@@ -43,6 +44,10 @@ export const ESPACE = 't1';
 
 /** Le délai de reprise de l'équipe quand l'espace n'en a pas réglé, celui du serveur par défaut (deux heures). */
 export const DELAI_REPRISE_DEFAUT_MS = 2 * 3600_000;
+/** Du lundi au vendredi, de 9 h à 18 h : le défaut d'un espace qui n'a rien réglé (`DEFAULT_BUSINESS_HOURS`). */
+const JOUR_OUVERT = { closed: false, open: '09:00', close: '18:00' };
+const JOUR_FERME = { closed: true, open: '09:00', close: '18:00' };
+export const SEMAINE_TYPE: BusinessHours = { 0: JOUR_FERME, 1: JOUR_OUVERT, 2: JOUR_OUVERT, 3: JOUR_OUVERT, 4: JOUR_OUVERT, 5: JOUR_OUVERT, 6: JOUR_FERME };
 
 /**
  * Le dépôt en mémoire, fidèle au `update` gardé de `PgInboxStore.setControlOwner` : update seul (jamais de
@@ -263,6 +268,12 @@ export interface OptionsBanc {
   mode?: ModeRepondeur;
   /** L'agent IA répondeur de l'espace (lot 5) ; `null` = aucun. Défaut : aucun. */
   repondeurAgentId?: string | null;
+  /** La plage de l'agent répondeur (0401). Défaut : `toujours`, le comportement d'avant elle. */
+  agentPlage?: PlageAgent;
+  /** Les heures d'ouverture de l'espace, lues dans le fuseau de Paris. Défaut : du lundi au vendredi, de 9 h à 18 h. */
+  heures?: BusinessHours;
+  /** L'instant que lit la plage de l'agent répondeur. Défaut : l'horloge du serveur. */
+  maintenant?: Date;
   /** Le scénario répondeur (RC6) ; `null` = aucun. Défaut : aucun. */
   repondeurWorkflowId?: string | null;
   /** L'adresse du mode `application` (lot 12, B) ; `null` = aucune. Défaut : aucune. */
@@ -378,6 +389,14 @@ export function bancDuFil(o: OptionsBanc = {}): {
       ...memoire.depot,
       // La règle unique, lue en mémoire : un parcours qui attend (`enAttente`, ou de vrais parcours en mémoire).
       parcoursTientLeFil: async (t, waId) => (o.parcours ? (await o.parcours.findWaitingByWaId(t, waId)) !== null : o.enAttente === true),
+      // 🔴 `saufParcours`, comme le vrai magasin (`setControlOwner`, `src/inbox/store.pg.ts`) : un fil `app_workflow` qu'un
+      // parcours tient ne passe pas à un autre détenteur. Ignoré, le banc montrait à l'équipe un message que la production
+      // ne donnait à personne (relecture du 2026-12-31, la plage de l'agent répondeur).
+      setControlOwner: async (t, waId, owner, opts) => {
+        if (opts?.saufParcours === true && memoire.lignes.get(waId)?.owner === 'app_workflow'
+          && (o.parcours ? (await o.parcours.findWaitingByWaId(t, waId)) !== null : o.enAttente === true)) return false;
+        return memoire.depot.setControlOwner(t, waId, owner, opts);
+      },
       // Décision 35 : seul un parcours ORDINAIRE retient la réponse de l'application (`evenementSeul` : celui qui tient le
       // fil est un parcours d'événement ; de vrais parcours en mémoire disent le leur).
       parcoursOrdinaireTientLeFil: async (t, waId) => {
@@ -393,10 +412,12 @@ export function bancDuFil(o: OptionsBanc = {}): {
       get: async () => ({
         mbaEnabled, repondeurMode: mode, repondeurAgentId, repondeurWorkflowId: o.repondeurWorkflowId ?? null, repondeurAdresseId: o.repondeurAdresseId ?? null,
         repondeurDelaiScenarioS: o.delaiScenarioS ?? 86400, controlHandbackSeconds: o.delaiRepriseSecondes ?? null,
+        repondeurAgentPlage: o.agentPlage ?? 'toujours', timezone: 'Europe/Paris', businessHours: o.heures ?? SEMAINE_TYPE,
       }),
     },
     offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null, agence: null }) },
     delaiRepriseParDefautMs: DELAI_REPRISE_DEFAUT_MS,
+    ...(o.maintenant !== undefined ? { maintenant: () => o.maintenant! } : {}),
     numeros: {
       getTenantPhoneNumberId: async () => (o.numero === undefined ? 'pn1' : o.numero),
       numeroBloque: async () => o.numeroBloque === true,

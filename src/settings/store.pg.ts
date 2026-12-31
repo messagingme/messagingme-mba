@@ -5,7 +5,9 @@ import type { BusinessHours } from '../workflow/conditions';
 import { estFrequenceMention, type FrequenceMentionIa } from '../agent/agent-store';
 import { estModeTransfert, type ModeTransfert } from '../agent/disponibilite-equipe';
 import type { GrillePrix } from '../stats/prix';
-import { DELAI_SCENARIO_DEFAUT_S, estModeRepondeur, modeEffectif, sousLOffre, type ModeRepondeur } from '../repondeur/mode';
+import {
+  DELAI_SCENARIO_DEFAUT_S, PLAGE_AGENT_DEFAUT, estModeRepondeur, estPlageAgent, modeEffectif, sousLOffre, type ModeRepondeur, type PlageAgent,
+} from '../repondeur/mode';
 import { DROITS, estOffre } from '../offres/offres';
 
 /** Fuseau par défaut si le tenant n'a rien réglé (marché principal FR). */
@@ -44,6 +46,8 @@ export interface TenantSettings {
   repondeurAdresseId: string | null;
   /** Le délai du mode `scenario`, en secondes : au plus un départ du scénario par contact et par délai (0217). */
   repondeurDelaiScenarioS: number;
+  /** La plage de l'agent IA répondeur (0401) : à toute heure, ou seulement espace fermé. Ne se lit qu'en mode `agent`. */
+  repondeurAgentPlage: PlageAgent;
   /** Fuseau IANA du tenant (ex. 'Europe/Paris'). Défaut serveur si non réglé. Base de NOW / weekday / horaires. */
   timezone: string;
   /** Heures d'ouverture par jour ('0'..'6', 0 = dimanche). Défaut serveur si non réglé. */
@@ -176,7 +180,7 @@ type ColonneReglage =
  */
 export type ChoixRepondeurEcrit =
   | { mode: 'mba' | 'equipe' }
-  | { mode: 'agent'; agentId: string }
+  | { mode: 'agent'; agentId: string; plage: PlageAgent }
   | { mode: 'scenario'; workflowId: string; delaiS: number }
   | { mode: 'application'; adresseId: string };
 
@@ -347,6 +351,8 @@ export class PgTenantSettingsStore {
       repondeurWorkflowId: typeof r?.repondeur_workflow_id === 'string' ? r.repondeur_workflow_id : null,
       repondeurAdresseId: typeof r?.repondeur_adresse_id === 'string' ? r.repondeur_adresse_id : null,
       repondeurDelaiScenarioS: typeof r?.repondeur_delai_scenario_s === 'number' ? r.repondeur_delai_scenario_s : DELAI_SCENARIO_DEFAUT_S,
+      // Une base en retard sur 0401 ne rend pas la colonne : « toujours », ce que fait le code d'avant elle.
+      repondeurAgentPlage: estPlageAgent(r?.repondeur_agent_plage) ? r.repondeur_agent_plage : PLAGE_AGENT_DEFAUT,
       hubspotListsEnabled: r?.hubspot_lists_enabled ?? false,
       campaignsPaused: r?.campaigns_paused ?? false,
       autoRetryEnabled: r?.auto_retry_enabled ?? false,
@@ -546,7 +552,9 @@ export class PgTenantSettingsStore {
   /**
    * Écrit « Qui répond au client » d'un seul coup : le mode, sa cible, et la cible des autres modes remise à nul (le
    * CHECK à sens unique de 0217 refuserait sinon). Le délai du scénario n'est écrit qu'avec le mode `scenario`, et
-   * survit aux autres : le client qui y revient retrouve le sien. 🔴 Les vérifications (agent actif de cet espace,
+   * survit aux autres : le client qui y revient retrouve le sien. La plage de l'agent (0401), elle, ne survit PAS au mode
+   * `agent` : tout autre mode la remet à « toujours », pour qu'un retour à l'agent sans la redire ne ressorte pas un
+   * « seulement fermé » oublié. 🔴 Les vérifications (agent actif de cet espace,
    * scénario publié de cet espace, agent de Meta allumé) sont dans `choisirRepondeur` (`src/repondeur/reglage.ts`) : la
    * clé étrangère ne refuse qu'une cible inexistante, pas celle d'un autre espace.
    */
@@ -555,18 +563,20 @@ export class PgTenantSettingsStore {
     const workflowId = choix.mode === 'scenario' ? choix.workflowId : null;
     const delaiS = choix.mode === 'scenario' ? choix.delaiS : null;
     const adresseId = choix.mode === 'application' ? choix.adresseId : null;
+    const plage: PlageAgent = choix.mode === 'agent' ? choix.plage : PLAGE_AGENT_DEFAUT;
     await this.pool.query(
       `insert into tenant_settings (tenant_id, repondeur_mode, repondeur_agent_id, repondeur_workflow_id,
-                                    repondeur_delai_scenario_s, repondeur_adresse_id, updated_at)
-       values ($1, $2, $3, $4, coalesce($5::integer, ${DELAI_SCENARIO_DEFAUT_S}), $6, now())
+                                    repondeur_delai_scenario_s, repondeur_adresse_id, repondeur_agent_plage, updated_at)
+       values ($1, $2, $3, $4, coalesce($5::integer, ${DELAI_SCENARIO_DEFAUT_S}), $6, $7, now())
        on conflict (tenant_id) do update set
          repondeur_mode = excluded.repondeur_mode,
          repondeur_agent_id = excluded.repondeur_agent_id,
          repondeur_workflow_id = excluded.repondeur_workflow_id,
          repondeur_delai_scenario_s = coalesce($5::integer, tenant_settings.repondeur_delai_scenario_s),
          repondeur_adresse_id = excluded.repondeur_adresse_id,
+         repondeur_agent_plage = excluded.repondeur_agent_plage,
          updated_at = now()`,
-      [tenantId, choix.mode, agentId, workflowId, delaiS, adresseId],
+      [tenantId, choix.mode, agentId, workflowId, delaiS, adresseId, plage],
     );
   }
 

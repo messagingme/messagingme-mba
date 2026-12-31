@@ -7,7 +7,8 @@ import { destinataireAgentEvent, evenementMessageSansSuite, traceReponse, type E
 import type { DemarreurRepondeur } from '../repondeur/demarrer';
 import type { DemarreurScenario } from '../repondeur/scenario';
 import type { DemandeALApplication } from '../evenements/besoin-reponse';
-import { leMbaRepond, modeEffectif, reglagesSousLOffre, type ModeRepondeur, type ReglageDuRepondeur } from '../repondeur/mode';
+import { leMbaRepond, modeEffectif, reglagesSousLOffre, type ModeRepondeur, type PlageAgent, type ReglageDuRepondeur } from '../repondeur/mode';
+import { withinBusinessHours, type BusinessHours } from '../workflow/conditions';
 import type { SourceOffres } from '../offres/offre.pg';
 import { estAdresseDeVisiteur } from '../crm/identity';
 import { journaliser } from '../lib/journal';
@@ -183,12 +184,17 @@ export interface DepsControleDuFil {
   };
   /**
    * Les réglages de l'espace : qui répond au client (le mode, sa cible, l'agent de Meta allumé, `src/repondeur/mode.ts`),
-   * le délai du mode Scénario (secondes), et le délai de reprise de l'équipe (secondes ; `null` = le défaut du serveur,
-   * 0 = jamais).
+   * le délai du mode Scénario (secondes), le délai de reprise de l'équipe (secondes ; `null` = le défaut du serveur,
+   * 0 = jamais), et la plage de l'agent répondeur avec le fuseau et les heures d'ouverture qui la jugent (0401).
    */
   reglages: {
-    get(tenantId: string): Promise<ReglageDuRepondeur & { repondeurDelaiScenarioS: number; controlHandbackSeconds: number | null }>;
+    get(tenantId: string): Promise<ReglageDuRepondeur & {
+      repondeurDelaiScenarioS: number; controlHandbackSeconds: number | null;
+      repondeurAgentPlage: PlageAgent; timezone: string; businessHours: BusinessHours;
+    }>;
   };
+  /** L'horloge, pour la plage de l'agent répondeur ; absente, celle du serveur. Un test la fixe. */
+  maintenant?: () => Date;
   /**
    * L'offre de l'espace (`OffresEnCache`, lot 6, B2a) : les réglages se lisent TOUJOURS sous elle (`sousLOffre`), donc
    * en Base l'agent de Meta ne reçoit plus rien et le scénario répondeur ne part plus. Une offre illisible se lit
@@ -512,6 +518,7 @@ const CAUSES = {
   repondeurIndisponible: parCause('le répondeur automatique ne peut pas répondre'),
   agentDeMetaRemplace: parCause('l’agent de Meta n’est plus le répondeur de l’espace'),
   equipe: parCause('le contact écrit, l’équipe répond'),
+  ouvert: parCause('le contact écrit pendant vos heures d’ouverture, l’équipe répond (l’agent IA ne répond que fermé)'),
   scenarioDejaParti: parCause('le scénario répondeur est déjà parti pour ce contact, l’équipe prend la suite'),
 } satisfies Record<string, AuteurDuChangement>;
 const CAUSE_PASSATION = automatique('agent de Meta');
@@ -539,6 +546,23 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
   const reglagesDe = async (tenantId: string, waId: string | null) => {
     const r = await reglagesSousLOffre(deps, tenantId);
     return waId !== null && estAdresseDeVisiteur(waId) ? { ...r, mbaEnabled: false } : r;
+  };
+
+  /**
+   * 🔴 LA VOIE DE L'ESPACE À CET INSTANT (0401, Julien, 2026-12-31) : son mode, sauf l'agent IA réglé sur « seulement
+   * quand vous êtes fermés » pendant les heures d'ouverture, qui vaut l'ÉQUIPE. UN calcul pour ses deux lecteurs, la
+   * remise et `remettreLeClicHorsParcours` : lu par la remise seule, un parcours d'événement « confiait » son message à
+   * un agent qui ne partait pas, et le passage à l'équipe était refusé parce que le parcours tenait le fil : le message
+   * n'allait à personne (relecture du 2026-12-31). Vaut « équipe », la voie ne coexiste pas avec le parcours, et
+   * l'exécuteur l'arrête d'abord. Des heures illisibles se lisent « fermé » (`withinBusinessHours`) : l'agent répond.
+   */
+  const voieDeLEspace = (r: ReglageDuRepondeur & { repondeurAgentPlage: PlageAgent; timezone: string; businessHours: BusinessHours }): {
+    voie: ModeRepondeur; agentHorsPlage: boolean;
+  } => {
+    const mode = modeEffectif(r);
+    const agentHorsPlage = mode === 'agent' && r.repondeurAgentPlage === 'ferme'
+      && withinBusinessHours((deps.maintenant ?? (() => new Date()))(), r.timezone, r.businessHours);
+    return { voie: agentHorsPlage ? 'equipe' : mode, agentHorsPlage };
   };
 
   /**
@@ -717,7 +741,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     async remettreSiPersonneNeSuit(tenantId, waId, contenu, entree) {
       const reglages = await reglagesDe(tenantId, waId);
       const surLeSite = estAdresseDeVisiteur(waId);
-      const mode = modeEffectif(reglages);
+      // Le mode de l'espace POUR CE MESSAGE : l'agent « seulement fermé » y vaut l'équipe pendant l'ouverture (`voieDeLEspace`).
+      const { voie: mode, agentHorsPlage } = voieDeLEspace(reglages);
       const fil = await depot.etatDuFil(tenantId, waId);
       const tenuParLEquipe = fil.owner === 'app_human';
       /**
@@ -849,6 +874,14 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
           if (entree.redelivre === true || entree.reactionsSeules === true || await muet()) return;
           // Une conversation de test n'entre pas dans « À traiter » : les autres modes l'écartent aussi (relecture de RC6).
           if (await depot.estConversationDeTest(tenantId, waId)) return;
+          // 🔴 L'agent de l'espace hors de sa plage (0401) : à l'équipe SANS la marque d'escalade (décision de Julien du
+          // 2026-12-31). Le client qui réécrit une fois l'espace fermé retrouve l'agent, passé le délai de reprise de
+          // l'équipe (`repriseDue`, la garde du haut), la règle des autres répondeurs. L'agent qu'une campagne désigne,
+          // lui, répond à toute heure : sa voie est `agent`, pas celle-ci.
+          if (agentHorsPlage && designe === null) {
+            await aLEquipe(CAUSES.ouvert);
+            return;
+          }
           await aLEquipe(CAUSES.equipe, true);
           return;
         }
@@ -1091,7 +1124,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     async remettreLeClicHorsParcours(tenantId, waId, messageDeclencheur, entree) {
       // La voie que prendra la remise : le répondeur que désigne la campagne, sinon le mode de l'espace (sous l'offre).
       const designe = await deps.campagnes.repondeurDeLaReponse(tenantId, waId);
-      const voie: ModeRepondeur = designe?.cible ?? modeEffectif(await reglagesDe(tenantId, waId));
+      // 🔴 `voieDeLEspace`, pas `modeEffectif` : l'agent « seulement fermé » vaut l'équipe pendant l'ouverture, et ne coexiste pas.
+      const voie: ModeRepondeur = designe?.cible ?? voieDeLEspace(await reglagesDe(tenantId, waId)).voie;
       if (!VOIES_QUI_COEXISTENT.has(voie)) return 'ne_coexiste_pas';
       // L'entrée réelle (relecture de 5b) : une réouverture rouvre la demande de l'équipe qui tient le fil, et une
       // redélivrance de Meta ne relance pas le robot.

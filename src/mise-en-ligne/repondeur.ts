@@ -7,7 +7,7 @@ import type { Fonction } from '../offres/offres';
 import { refusFonction } from '../offres/refus';
 import { modeEffectif, sousLOffre, type ModeRepondeur, type ReglageDuRepondeur } from '../repondeur/mode';
 import {
-  MBA_NON_CONFIGURE, META_INDISPONIBLE, SCENARIO_INTROUVABLE, choisirRepondeur, jugerChoix, memeReglage, type DepsReglageRepondeur,
+  MBA_NON_CONFIGURE, META_INDISPONIBLE, SCENARIO_INTROUVABLE, choisirRepondeur, dejaEnVigueur, jugerChoix, memeReglage, type DepsReglageRepondeur,
 } from '../repondeur/reglage';
 import type { ChoixRepondeurEcrit } from '../settings/store.pg';
 import { sansDisposition } from '../workflow/graph';
@@ -144,7 +144,8 @@ export async function releverRepondeur(
   const ecrit = robotDe(juge.valeur.ecrit);
   if (ecrit === null) return refus(400, 'seul un robot qui répond au client se prépare : l’équipe et votre application se règlent directement');
   const nom = ecrit.mode === 'mba' ? 'l’agent de Meta' : `${ecrit.mode === 'agent' ? 'l’agent IA' : 'le scénario'} ${nomSur(juge.valeur.nom ?? '')}`;
-  if (memeReglage(r, ecrit)) return refus(409, `${nom} répond déjà au client : rien à changer`);
+  // Le réglage ENTIER que le choix écrirait (un agent garde la plage en vigueur), pas sa forme gardée, qui n'en porte pas.
+  if (memeReglage(r, juge.valeur.ecrit)) return refus(409, `${nom} répond déjà au client : rien à changer`);
   const allumeMba = ecrit.mode === 'mba' && !r.mbaEnabled;
   if (allumeMba) {
     // Le clic l'allumerait : il doit être configurable (un numéro, et Meta l'a ouvert dessus). Une question qui n'aboutit
@@ -236,7 +237,8 @@ export function recapitulatifRepondeur(g: RepondeurGarde): string[] {
 export async function executerRepondeur(
   deps: DepsReglageRepondeur, tenant: string, g: RepondeurGarde, auteur: { auth: { userId: string } }, tiers: DepsCeQuiPart,
 ): Promise<ResultatAction> {
-  if (memeReglage(await deps.reglages.get(tenant), g.choix)) return { ok: true, etat: 'branche' };
+  // `dejaEnVigueur` : le choix gardé d'un agent ne porte pas de plage (elle ne se prépare pas depuis Claude), celle en vigueur vaut.
+  if (dejaEnVigueur(await deps.reglages.get(tenant), g.choix)) return { ok: true, etat: 'branche' };
   const fonctions = (await deps.offres.offreDe(tenant)).droits.fonctions;
   const releve = await releverRepondeur(deps, tenant, fonctions, g.choix, tiers);
   if (!releve.ok && releve.statut === 503) throw new Error(`qui répond au client n’a pas pu être relu : ${releve.erreur}`);

@@ -77,18 +77,20 @@ describe('PgTenantSettingsStore : un setter écrit SA colonne, et seulement elle
   it('setRepondeur : le mode et sa cible d’un seul coup, les cibles des autres modes remises à nul', async () => {
     const { pool, appels } = fauxPool();
     const s = new PgTenantSettingsStore(pool);
-    await s.setRepondeur(T, { mode: 'agent', agentId: 'ag-1' });
+    await s.setRepondeur(T, { mode: 'agent', agentId: 'ag-1', plage: 'ferme' });
     await s.setRepondeur(T, { mode: 'scenario', workflowId: 'wf-1', delaiS: 7200 });
     await s.setRepondeur(T, { mode: 'equipe' });
     await s.setRepondeur(T, { mode: 'application', adresseId: 'ad-1' });
+    // 🔴 La plage de l'agent (0401) ne survit pas à son mode : tout autre mode la remet à « toujours ».
     expect(appels.map((x) => x.params)).toEqual([
-      [T, 'agent', 'ag-1', null, null, null],
-      [T, 'scenario', null, 'wf-1', 7200, null],
-      [T, 'equipe', null, null, null, null],
-      [T, 'application', null, null, null, 'ad-1'],
+      [T, 'agent', 'ag-1', null, null, null, 'ferme'],
+      [T, 'scenario', null, 'wf-1', 7200, null, 'toujours'],
+      [T, 'equipe', null, null, null, null, 'toujours'],
+      [T, 'application', null, null, null, 'ad-1', 'toujours'],
     ]);
-    // Un seul `update` par choix, qui écrit les cinq colonnes ; le délai garde sa valeur hors du mode scénario.
+    // Un seul `update` par choix, qui écrit les six colonnes ; le délai garde sa valeur hors du mode scénario.
     for (const x of appels) {
+      expect(x.sql).toContain('repondeur_agent_plage = excluded.repondeur_agent_plage');
       expect(x.sql).toContain('repondeur_agent_id = excluded.repondeur_agent_id');
       expect(x.sql).toContain('repondeur_workflow_id = excluded.repondeur_workflow_id');
       expect(x.sql).toContain('repondeur_adresse_id = excluded.repondeur_adresse_id');

@@ -30,7 +30,7 @@ const WF_VIDE = '55555555-5555-4555-8555-555555555555';
 
 interface Etat {
   mbaEnabled: boolean; repondeurMode: ModeRepondeur; repondeurAgentId: string | null; repondeurWorkflowId: string | null;
-  repondeurAdresseId: string | null; repondeurDelaiScenarioS: number;
+  repondeurAdresseId: string | null; repondeurDelaiScenarioS: number; repondeurAgentPlage: 'toujours' | 'ferme';
 }
 
 /** Le oui, avec le VRAI réglage du répondeur sur des dépendances en mémoire, chaque geste noté dans l'ordre. */
@@ -39,7 +39,7 @@ function monterRepondeur(o: { etat?: Partial<Etat>; offre?: Offre } = {}) {
   m.rows.set(WF_VIDE, ligne(WF_VIDE, 'Brouillon', graphe(), graphe(bloc('z', 'Bientôt'))));
   const etat: Etat = {
     mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null,
-    repondeurDelaiScenarioS: 86400, ...o.etat,
+    repondeurDelaiScenarioS: 86400, repondeurAgentPlage: 'toujours', ...o.etat,
   };
   const journal: string[] = [];
   const historique: LigneHistorique[] = [];
@@ -73,6 +73,7 @@ function monterRepondeur(o: { etat?: Partial<Etat>; offre?: Offre } = {}) {
         etat.repondeurWorkflowId = c.mode === 'scenario' ? c.workflowId : null;
         etat.repondeurAdresseId = c.mode === 'application' ? c.adresseId : null;
         if (c.mode === 'scenario') etat.repondeurDelaiScenarioS = c.delaiS;
+        etat.repondeurAgentPlage = c.mode === 'agent' ? c.plage : 'toujours';
         if (panne.apresEcriture) {
           panne.apresEcriture = false;
           throw new Error('coupure après l’écriture du réglage');
@@ -261,6 +262,20 @@ describe('🔴 le clic : une fois, sur ce qui a été montré', () => {
     expect(s.m.audit.map((a) => [a.action, a.userId])).toEqual([['mise_en_ligne.acceptee', ADMIN.userId], ['mise_en_ligne.faite', ADMIN.userId]]);
     await accepter(s.m.deps, T, v.id, { userId: 'u-admin2' });
     expect(s.journal).toHaveLength(1);
+  });
+
+  it('🔴 la plage de l’agent (0401) ne se prépare pas depuis Claude : le clic garde celle en vigueur, et un agent déjà en place « seulement fermé » est reconnu', async () => {
+    // Le même agent, « seulement fermé », répond déjà : rien à préparer (409), comme avant la plage.
+    const deja = monterRepondeur({ etat: { repondeurMode: 'agent', repondeurAgentId: AG, repondeurAgentPlage: 'ferme' } });
+    expect(await proposer(deja.m.deps, T, CSM, AGENT)).toMatchObject({ ok: false, statut: 409 });
+    // Un agent désigné par le clic, depuis un mode `agent` dont l'agent a disparu : « seulement fermé » reste.
+    const s = monterRepondeur({ etat: { repondeurMode: 'agent', repondeurAgentId: null, repondeurAgentPlage: 'ferme' } });
+    const v = await prepare(s, AGENT);
+    expect(await accepter(s.m.deps, T, v.id, ADMIN)).toMatchObject({ ok: true, valeur: { etat: 'faite', actions: [{ resultat: { ok: true, etat: 'branche' } }] } });
+    expect(s.etat).toMatchObject({ repondeurMode: 'agent', repondeurAgentId: AG, repondeurAgentPlage: 'ferme' });
+    // Recliqué (une reprise) : le réglage montré est en place, « branché » sans rien réécrire.
+    await accepter(s.m.deps, T, v.id, { userId: 'u-admin2' });
+    expect(s.journal).toEqual([`reglage:agent:${AG}`]);
   });
 
   it('un scénario : le clic écrit le scénario et le délai montrés', async () => {

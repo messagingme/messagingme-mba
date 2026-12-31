@@ -2351,6 +2351,8 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     repondeurMode: 'equipe', repondeurWorkflowId: null, repondeurDelaiScenarioS: 86400,
     // Meme piege pour le mode « application » (migration 0224) : aucune adresse designee par defaut.
     repondeurAdresseId: null,
+    // Meme piege pour la plage de l agent repondeur (migration 0401) : `toujours` par defaut, l agent repond a toute heure.
+    repondeurAgentPlage: 'toujours',
     businessHours: DEFAULT_BUSINESS_HOURS, optoutRequestId: null, mentionIaFrequence: null,
     // ⚠️ `prix` A QUITTE CETTE FIXTURE avec la migration 0168 : la grille n appartient plus a un espace,
     // elle est unique et se regle dans /ops. La laisser ici aurait fait croire l inverse au prochain lecteur.

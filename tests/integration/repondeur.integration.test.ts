@@ -61,7 +61,7 @@ describe.skipIf(!url)('le répondeur par défaut (Postgres)', () => {
   describe('qui répond au client (RC6, migration 0217)', () => {
     it('🔴 la fin d’une seule voix : un agent IA répondeur et l’agent de Meta allumé coexistent, l’agent en veille', async () => {
       await reglages().setMbaEnabled(tenantId, false);
-      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId });
+      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId, plage: 'toujours' });
       // L'ancienne contrainte aurait levé ici : elle est partie.
       await reglages().setMbaEnabled(tenantId, true);
       expect(await reglages().get(tenantId)).toMatchObject({ mbaEnabled: true, repondeurMode: 'agent', repondeurAgentId: agentId });
@@ -87,7 +87,7 @@ describe.skipIf(!url)('le répondeur par défaut (Postgres)', () => {
       await expect(pool.query(`update tenant_settings set repondeur_agent_id = $2 where tenant_id = $1`, [tenantId, agentId]))
         .rejects.toMatchObject({ code: '23514', constraint: 'tenant_settings_repondeur_agent_chk' });
       const wf = (await new PgWorkflowStore(pool).insert(tenantId, 'itest-repondeur-chk', { nodes: [], edges: [] }, 'general')).id;
-      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId });
+      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId, plage: 'toujours' });
       await expect(pool.query(`update tenant_settings set repondeur_workflow_id = $2 where tenant_id = $1`, [tenantId, wf]))
         .rejects.toMatchObject({ code: '23514', constraint: 'tenant_settings_repondeur_scenario_chk' });
       // Sans agent ni scénario, sinon un mode inconnu viole AUSSI le CHECK de l'agent, que Postgres signale en premier.
@@ -102,8 +102,21 @@ describe.skipIf(!url)('le répondeur par défaut (Postgres)', () => {
       }
     });
 
+    it('🔴 la plage de l’agent répondeur (0401) : « toujours » par défaut, écrite avec le mode `agent`, remise à « toujours » par tout autre mode, et bornée par son CHECK', async () => {
+      await reglages().setRepondeur(tenantId, { mode: 'equipe' });
+      expect((await reglages().get(tenantId)).repondeurAgentPlage).toBe('toujours');
+      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId, plage: 'ferme' });
+      expect(await reglages().get(tenantId)).toMatchObject({ repondeurMode: 'agent', repondeurAgentId: agentId, repondeurAgentPlage: 'ferme' });
+      // Le mode ne change pas avec la plage : c'est la remise qui la lit, à l'instant du message.
+      expect((await reglages().modesParTenant([tenantId])).get(tenantId)).toBe('agent');
+      await reglages().setRepondeur(tenantId, { mode: 'equipe' });
+      expect((await reglages().get(tenantId)).repondeurAgentPlage).toBe('toujours');
+      await expect(pool.query(`update tenant_settings set repondeur_agent_plage = 'la_nuit' where tenant_id = $1`, [tenantId]))
+        .rejects.toMatchObject({ code: '23514', constraint: 'tenant_settings_repondeur_agent_plage_chk' });
+    });
+
     it('🔴 supprimer l’agent ou le scénario répondeur NE lève PAS : la cible tombe à nul, le mode reste, et se lit « Équipe »', async () => {
-      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId: autreAgentId });
+      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId: autreAgentId, plage: 'toujours' });
       await pool.query('delete from agents where id = $1 and tenant_id = $2', [autreAgentId, tenantId]);
       expect(await reglages().get(tenantId)).toMatchObject({ repondeurMode: 'agent', repondeurAgentId: null });
       const wf = (await new PgWorkflowStore(pool).insert(tenantId, 'itest-repondeur-sc', { nodes: [], edges: [] }, 'general')).id;
@@ -147,7 +160,7 @@ describe.skipIf(!url)('le répondeur par défaut (Postgres)', () => {
     });
 
     it('oublierRepondeurSi : seulement l’agent désigné ; le mode reste `agent`, sans agent', async () => {
-      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId });
+      await reglages().setRepondeur(tenantId, { mode: 'agent', agentId, plage: 'toujours' });
       expect(await reglages().oublierRepondeurSi(tenantId, '00000000-0000-4000-8000-000000000000')).toBe(false);
       expect((await reglages().get(tenantId)).repondeurAgentId).toBe(agentId);
       expect(await reglages().oublierRepondeurSi(tenantId, agentId)).toBe(true);

@@ -13,7 +13,7 @@ import {
 import { SORTIE_ECHEC, SORTIE_HUMAIN, SORTIE_PLAFOND, SORTIE_SANS_SOURCE, SORTIE_TIMEOUT } from '../web/lib/partage/sorties-agent';
 import type { AgentResume } from '../src/agent/agent-store';
 import type { WorkflowGraph } from '../src/workflow/graph';
-import { DOMAINE, monterLignes } from './shopify-lignes-faux';
+import { DOMAINE, FauxBoutique, monterLignes } from './shopify-lignes-faux';
 
 /**
  * LA RELANCE DE PANIER AVEC AGENT IA (plan 2026-11-20, lot 2, tâches 2 à 4) : une quatrième ligne Shopify, exclusive avec la
@@ -179,6 +179,91 @@ describe('l’allumage de la relance avec agent IA', () => {
     await reglerLigne(m.deps, T, 'order_paid', { actif: false }, 'u1');
     await reglerLigne(m.deps, T, 'order_paid', { actif: true }, 'u1');
     expect((await etatDesLignes(m.deps, T)).map((l) => l.evenement)).toEqual(['order_paid', LIGNE_PANIER_AGENT]);
+  });
+});
+
+describe('la préparation de la relance avec agent IA, éteinte (fenêtre « Votre agent IA », 2026-12-31)', () => {
+  const preparer = (m: ReturnType<typeof monter>, agentId: string | undefined = AGENT.id) =>
+    reglerLigne(m.deps, T, LIGNE_PANIER_AGENT, { actif: false, preparer: true, ...(agentId ? { agentId } : {}) }, 'u1');
+
+  it('🔴 sans ligne : elle naît ÉTEINTE avec son scénario complet (message, bouton relié au bloc de cet agent), sans attestation exigée', async () => {
+    const store = new FauxBoutique();
+    store.attestationInitiale = null;
+    const m = monter({ store });
+    expect(await preparer(m)).toMatchObject({ ok: true, valeur: { evenement: LIGNE_PANIER_AGENT, actif: false } });
+    const g = await publieDe(m);
+    expect(g.nodes.find((n) => n.id === BLOC_AGENT_PANIER)?.data).toMatchObject({ agentId: AGENT.id });
+    expect(g.edges).toContainEqual(expect.objectContaining({ target: BLOC_AGENT_PANIER, sourceHandle: 'btn:1' }));
+    expect(m.creation.appels).toHaveLength(1);
+    // Rien n'est allumé, rien n'est éteint, aucun parcours n'est arrêté.
+    expect(m.store.gestes).toEqual([]);
+    expect(m.parcours.arrets).toEqual([]);
+  });
+
+  it('🔴 elle n’éteint pas la relance normale allumée (seul un allumage les exclut)', async () => {
+    const m = monter();
+    await reglerLigne(m.deps, T, 'checkout_abandoned', { actif: true }, 'u1');
+    await preparer(m);
+    expect((await m.store.ligne(T, 'checkout_abandoned'))?.actif).toBe(true);
+    expect((await m.store.ligne(T, LIGNE_PANIER_AGENT))?.actif).toBe(false);
+    expect(m.parcours.arrets).toEqual([]);
+  });
+
+  it('🔴 deux fois : un seul scénario, un seul template, et l’agent déjà posé RESTE (créer un autre agent ne le remplace pas, même ligne éteinte)', async () => {
+    const m = monter();
+    await preparer(m);
+    expect(await preparer(m, AUTRE_AGENT.id)).toMatchObject({ ok: true, valeur: { actif: false } });
+    expect(m.workflows.parId.size).toBe(1);
+    expect(m.creation.appels).toHaveLength(1);
+    expect((await publieDe(m)).nodes.find((n) => n.id === BLOC_AGENT_PANIER)?.data).toMatchObject({ agentId: AGENT.id });
+    // C'est l'allumage, le geste du marchand, qui pose l'agent qu'il choisit.
+    await reglerLigne(m.deps, T, LIGNE_PANIER_AGENT, { actif: true, agentId: AUTRE_AGENT.id }, 'u1');
+    expect((await publieDe(m)).nodes.find((n) => n.id === BLOC_AGENT_PANIER)?.data).toMatchObject({ agentId: AUTRE_AGENT.id });
+  });
+
+  it('une ligne éteinte dont le marchand a retiré le bloc Agent IA : rien n’est recréé chez Meta, et rien n’est relié à sa place (la ligne l’avertit, `bouton_absent`)', async () => {
+    const m = monter();
+    await preparer(m);
+    const l = (await m.store.ligne(T, LIGNE_PANIER_AGENT))!;
+    const wf = (await m.workflows.getById(l.workflowId, T))!;
+    const sansBloc = { nodes: wf.graph.nodes.filter((n) => n.id !== BLOC_AGENT_PANIER && n.id !== BLOC_FIN_AGENT_PANIER), edges: wf.graph.edges.filter((e) => e.target !== BLOC_AGENT_PANIER && e.source !== BLOC_AGENT_PANIER) };
+    await m.workflows.publish(wf.id, T, sansBloc);
+    await m.workflows.update(wf.id, T, { graph: sansBloc });
+    expect(await preparer(m, AUTRE_AGENT.id)).toMatchObject({ ok: true, valeur: { actif: false } });
+    // Le message existe déjà : rien n'est recréé chez Meta, et le scénario que le marchand a retouché n'est pas refait.
+    expect((await publieDe(m)).nodes.some((n) => n.id === BLOC_AGENT_PANIER)).toBe(false);
+    expect(m.creation.appels).toHaveLength(1);
+  });
+
+  it('🔴 sans agent, avec un agent inconnu ou inactif : refus 422, rien n’est créé', async () => {
+    const m = monter();
+    for (const agentId of ['', '99999999-9999-4999-8999-999999999999', ETEINT.id]) {
+      expect(await preparer(m, agentId), agentId).toEqual({ ok: false, statut: 422, message: PHRASE_AGENT_REQUIS });
+    }
+    expect(m.workflows.parId.size).toBe(0);
+  });
+
+  it('🔴 une ligne ALLUMÉE n’est pas touchée : ni éteinte, ni son agent changé', async () => {
+    const m = monter();
+    await reglerLigne(m.deps, T, LIGNE_PANIER_AGENT, { actif: true, agentId: AGENT.id }, 'u1');
+    expect(await preparer(m, AUTRE_AGENT.id)).toMatchObject({ ok: true, valeur: { actif: true } });
+    expect((await publieDe(m)).nodes.find((n) => n.id === BLOC_AGENT_PANIER)?.data).toMatchObject({ agentId: AGENT.id });
+    expect(m.store.gestes.filter((x) => x.startsWith('eteindre:'))).toEqual([]);
+  });
+
+  it('🔴 elle ne peut rien allumer : avec actif à vrai, pour une autre automation ou avec un délai, refus 400', async () => {
+    const m = monter();
+    expect(await reglerLigne(m.deps, T, LIGNE_PANIER_AGENT, { actif: true, preparer: true, agentId: AGENT.id }, 'u1')).toMatchObject({ ok: false, statut: 400 });
+    expect(await reglerLigne(m.deps, T, 'checkout_abandoned', { actif: false, preparer: true }, 'u1')).toMatchObject({ ok: false, statut: 400 });
+    expect(await reglerLigne(m.deps, T, LIGNE_PANIER_AGENT, { actif: false, preparer: true, agentId: AGENT.id, delaiMinutes: 60 }, 'u1')).toMatchObject({ ok: false, statut: 400 });
+    expect(m.workflows.parId.size).toBe(0);
+    expect(m.store.gestes).toEqual([]);
+  });
+
+  it('sans `preparer`, { actif: false, agentId } reste un simple « éteindre » : rien n’est créé (l’outil MCP ne change pas)', async () => {
+    const m = monter();
+    expect(await reglerLigne(m.deps, T, LIGNE_PANIER_AGENT, { actif: false, agentId: AGENT.id }, 'u1')).toEqual({ ok: true, valeur: null });
+    expect(m.workflows.parId.size).toBe(0);
   });
 });
 

@@ -38,7 +38,10 @@ export const corpsBranchement = z.object({ boutique: z.string().max(200), client
 export const corpsImport = z.object({ maximum: z.number().int() }).strict();
 export const corpsPause = z.object({ pause: z.boolean() }).strict();
 // `agentId` : la relance de panier avec agent IA seulement (2026-11-20), l'agent qui répond au bouton « Vous avez une question ? ».
-export const corpsLigne = z.object({ actif: z.boolean(), delaiMinutes: z.number().int().optional(), agentId: z.string().uuid().optional() }).strict();
+// `preparer` : la relance avec agent IA naît éteinte avec son scénario (fenêtre « Votre agent IA », 2026-12-31).
+export const corpsLigne = z.object({
+  actif: z.boolean(), delaiMinutes: z.number().int().optional(), agentId: z.string().uuid().optional(), preparer: z.literal(true).optional(),
+}).strict();
 // La langue choisit la phrase attestée côté serveur (`TEXTE_ATTESTATION_SHOPIFY`) : jamais un texte reçu.
 export const corpsAttestation = z.object({ coche: z.boolean(), langue: z.enum(['fr', 'en']).optional() }).strict();
 // Le rattrapage des commandes (lot 5) : aucun réglage, la fenêtre se décide côté serveur (60 jours, 24 mois en Pro, lot 7a).

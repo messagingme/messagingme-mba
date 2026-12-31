@@ -259,11 +259,12 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
   /** Les réglages de l'espace qui portent le répondeur : un seul objet, que les deux portes lisent et écrivent. */
   const reglagesRepondeur: {
     mbaEnabled: boolean; repondeurMode: ModeRepondeur; repondeurAgentId: string | null; repondeurWorkflowId: string | null;
-    repondeurAdresseId: string | null; repondeurDelaiScenarioS: number;
+    repondeurAdresseId: string | null; repondeurDelaiScenarioS: number; repondeurAgentPlage: 'toujours' | 'ferme';
   } = {
     mbaEnabled: o.mbaAllume === true,
     repondeurMode: o.repondeurAgentId ? 'agent' : (o.mbaAllume === true ? 'mba' : 'equipe'),
     repondeurAgentId: o.repondeurAgentId ?? null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400,
+    repondeurAgentPlage: 'toujours',
   };
 
   const gestion: DepsAgentMcp['gestion'] = {

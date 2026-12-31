@@ -12,7 +12,8 @@ import { estUuid } from '../http/scope';
 import { refus, type Issue } from '../lib/issue';
 import { journaliser } from '../lib/journal';
 import {
-  DELAI_SCENARIO_MAX_S, DELAI_SCENARIO_MIN_S, modeEffectif, reglagesSousLOffre, sousLOffre, type ModeRepondeur, type ReglageDuRepondeur,
+  DELAI_SCENARIO_MAX_S, DELAI_SCENARIO_MIN_S, PLAGE_AGENT_DEFAUT, modeEffectif, plageEcrite, reglagesSousLOffre, sousLOffre,
+  type ModeRepondeur, type PlageAgent, type ReglageDuRepondeur,
 } from './mode';
 import type { SourceOffres } from '../offres/offre.pg';
 import { refusFonction } from '../offres/refus';
@@ -43,10 +44,14 @@ import type { Rayon } from '../workflow/rayon';
  * encore le mode `mba` et remettrait le contact sur la liste. Enfin la ligne `repondeur` de l'historique.
  */
 
+/** Le réglage en vigueur, tel que le choix le lit : le mode et ses cibles, le délai du scénario, la plage de l'agent. */
+export type ReglageEnVigueur = ReglageDuRepondeur & { repondeurDelaiScenarioS: number; repondeurAgentPlage: PlageAgent };
+
 /** Ce que demande la personne qui règle. `delaiS` absent : le délai déjà réglé (24 h pour un espace qui n'en a pas). */
 export type ChoixRepondeur =
   | { mode: 'mba' }
-  | { mode: 'agent'; agentId: string }
+  // `plage` absente : celle en vigueur si l'espace est déjà en mode `agent`, sinon « toujours » (`plageEcrite`).
+  | { mode: 'agent'; agentId: string; plage?: PlageAgent }
   | { mode: 'scenario'; workflowId: string; delaiS?: number }
   | { mode: 'equipe' }
   | { mode: 'application'; adresseId: string };
@@ -63,7 +68,7 @@ export interface DepsReglageRepondeur {
     listResume(tenantId: string, rayon: Rayon): Promise<Array<Pick<WorkflowResumeRow, 'id' | 'name' | 'nodeCount'>>>;
   };
   reglages: {
-    get(tenantId: string): Promise<ReglageDuRepondeur & { repondeurDelaiScenarioS: number }>;
+    get(tenantId: string): Promise<ReglageEnVigueur>;
     setRepondeur(tenantId: string, choix: ChoixRepondeurEcrit): Promise<void>;
   };
   /**
@@ -99,6 +104,8 @@ export interface ReglageRepondeur {
   workflowId: string | null;
   adresseId: string | null;
   delaiS: number;
+  /** La plage de l'agent répondeur (0401) ; `null` hors du mode `agent`. */
+  agentPlage: PlageAgent | null;
   /** Ce geste vient d'allumer l'agent de Meta (mode `mba` choisi alors qu'il était éteint). */
   agentDeMetaAllume: boolean;
   /**
@@ -150,6 +157,8 @@ export interface EtatRepondeur {
   workflowId: string | null;
   adresseId: string | null;
   delaiS: number;
+  /** La plage de l'agent répondeur (0401), telle qu'elle est écrite : elle ne joue qu'en mode `agent`. */
+  agentPlage: PlageAgent;
   /** L'agent de Meta est allumé (disponible), répondeur ou en veille. */
   mbaAllume: boolean;
   /** Il peut l'être : un numéro, et Meta l'a ouvert. Une lecture de Meta en échec vaut `false` (la position est grisée). */
@@ -186,6 +195,9 @@ export async function lireRepondeur(
     workflowId: r.repondeurWorkflowId,
     adresseId: r.repondeurAdresseId,
     delaiS: r.repondeurDelaiScenarioS,
+    // Hors du mode `agent`, « toujours » : une plage restée d'un passé (`setMbaEnabled` change le mode sans elle) ne se
+    // présélectionne pas au retour à l'agent, pas plus que `plageEcrite` ne l'écrirait.
+    agentPlage: r.repondeurMode === 'agent' ? r.repondeurAgentPlage : PLAGE_AGENT_DEFAUT,
     mbaAllume: r.mbaEnabled,
     // Allumé, il l'est forcément : la lecture de Meta ne grise pas une position déjà en service.
     // Hors offre, la position est grisée, comme un agent de Meta que Meta n'a pas ouvert sur ce numéro.
@@ -234,7 +246,8 @@ function codeSql(err: unknown): string | null {
  * L'agent de Meta configurable ne se juge pas ici : la question part chez Meta, et seul son allumage la pose.
  */
 export async function jugerChoix(
-  deps: DepsReglageRepondeur, tenantId: string, choix: ChoixRepondeur, avant: { repondeurDelaiScenarioS: number },
+  deps: DepsReglageRepondeur, tenantId: string, choix: ChoixRepondeur,
+  avant: Pick<ReglageEnVigueur, 'repondeurDelaiScenarioS' | 'repondeurMode' | 'repondeurAgentPlage'>,
 ): Promise<Issue<{ ecrit: ChoixRepondeurEcrit; libelle: string; nom: string | null }>> {
   switch (choix.mode) {
     case 'equipe':
@@ -246,7 +259,15 @@ export async function jugerChoix(
       const agent = await deps.agents.complet(tenantId, choix.agentId);
       if (!agent) return refus(404, AGENT_INTROUVABLE);
       if (agent.status !== 'active') return refus(422, PAS_ACTIF);
-      return { ok: true, valeur: { ecrit: { mode: 'agent', agentId: agent.id }, libelle: `l’agent IA ${agent.label}`, nom: agent.label } };
+      const plage = plageEcrite(avant, choix.plage);
+      return {
+        ok: true,
+        valeur: {
+          ecrit: { mode: 'agent', agentId: agent.id, plage },
+          libelle: `l’agent IA ${agent.label}${plage === 'ferme' ? ' (seulement quand l’espace est fermé)' : ''}`,
+          nom: agent.label,
+        },
+      };
     }
     case 'scenario': {
       if (!estUuid(choix.workflowId)) return refus(404, SCENARIO_INTROUVABLE);
@@ -358,22 +379,25 @@ export async function choisirRepondeur(
  * `set_default_responder` le demande avant de préparer un robot (B1) : un réglage déjà en place n'a rien à montrer, il passe
  * par `choisirRepondeur`, qui ne l'écrit pas.
  */
-export function dejaEnVigueur(avant: ReglageDuRepondeur & { repondeurDelaiScenarioS: number }, choix: ChoixRepondeur): boolean {
+export function dejaEnVigueur(avant: ReglageEnVigueur, choix: ChoixRepondeur): boolean {
   return memeReglage(avant, choix.mode === 'scenario'
     ? { mode: 'scenario', workflowId: choix.workflowId, delaiS: choix.delaiS ?? avant.repondeurDelaiScenarioS }
-    : choix);
+    : choix.mode === 'agent' ? { mode: 'agent', agentId: choix.agentId, plage: plageEcrite(avant, choix.plage) }
+      : choix);
 }
 
 /**
- * Le même réglage que celui en vigueur ? Le délai ne compte qu'en mode `scenario`. Le oui d'un administrateur (B1) le lit
- * aussi : un bouton dont le réglage est déjà en place n'a rien à faire.
+ * Le même réglage que celui en vigueur ? Le délai ne compte qu'en mode `scenario`, la plage qu'en mode `agent`. Le oui
+ * d'un administrateur (B1) le lit aussi : un bouton dont le réglage est déjà en place n'a rien à faire.
+ * 🔴 La plage COMPTE : sans elle, passer le même agent de « toujours » à « fermé » se lirait « déjà en place », et ne
+ * s'écrirait jamais (`tests/repondeur-reglage.test.ts`).
  */
-export function memeReglage(avant: ReglageDuRepondeur & { repondeurDelaiScenarioS: number }, ecrit: ChoixRepondeurEcrit): boolean {
+export function memeReglage(avant: ReglageEnVigueur, ecrit: ChoixRepondeurEcrit): boolean {
   if (avant.repondeurMode !== ecrit.mode) return false;
   switch (ecrit.mode) {
     case 'mba': return avant.mbaEnabled;
     case 'equipe': return true;
-    case 'agent': return avant.repondeurAgentId === ecrit.agentId;
+    case 'agent': return avant.repondeurAgentId === ecrit.agentId && avant.repondeurAgentPlage === ecrit.plage;
     case 'scenario': return avant.repondeurWorkflowId === ecrit.workflowId && avant.repondeurDelaiScenarioS === ecrit.delaiS;
     case 'application': return avant.repondeurAdresseId === ecrit.adresseId;
   }
@@ -386,6 +410,7 @@ function vue(ecrit: ChoixRepondeurEcrit, delaiS: number, agentDeMetaAllume: bool
     workflowId: ecrit.mode === 'scenario' ? ecrit.workflowId : null,
     adresseId: ecrit.mode === 'application' ? ecrit.adresseId : null,
     delaiS,
+    agentPlage: ecrit.mode === 'agent' ? ecrit.plage : null,
     agentDeMetaAllume,
     liste,
   };
@@ -417,7 +442,7 @@ async function reprendreLesFils(deps: DepsReglageRepondeur, tenantId: string): P
  * chez Meta).
  */
 async function journaliserLigne(
-  deps: DepsReglageRepondeur, tenantId: string, avant: ReglageDuRepondeur & { repondeurDelaiScenarioS: number },
+  deps: DepsReglageRepondeur, tenantId: string, avant: ReglageEnVigueur,
   ecrit: ChoixRepondeurEcrit, libelle: string, effets: unknown, auteur: AuteurModification,
 ): Promise<void> {
   const agentConcerne = ecrit.mode === 'agent' ? ecrit.agentId : (avant.repondeurMode === 'agent' ? avant.repondeurAgentId : null);
@@ -428,6 +453,7 @@ async function journaliserLigne(
       avant: {
         mode: avant.repondeurMode, modeEffectif: modeEffectif(avant), agentId: avant.repondeurAgentId,
         workflowId: avant.repondeurWorkflowId, adresseId: avant.repondeurAdresseId, delaiS: avant.repondeurDelaiScenarioS, mbaEnabled: avant.mbaEnabled,
+        ...(avant.repondeurMode === 'agent' ? { plage: avant.repondeurAgentPlage } : {}),
       },
       apres: { ...ecrit, effets },
       origine: auteur.origine, acteurEmail: null, acteurId: auteur.userId,

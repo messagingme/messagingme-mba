@@ -287,7 +287,7 @@ function banc(o: {
     agents: { complet: async () => null },
     scenarios: { getById: async () => null, listResume: async () => [] },
     reglages: {
-      get: async () => ({ ...(await agentMeta.reglages.get()), repondeurDelaiScenarioS: 86400 }),
+      get: async () => ({ ...(await agentMeta.reglages.get()), repondeurDelaiScenarioS: 86400, repondeurAgentPlage: 'toujours' as const }),
       setRepondeur: async (tenant, c) => {
         expect(tenant).toBe(T);
         repondeur.mode = c.mode;

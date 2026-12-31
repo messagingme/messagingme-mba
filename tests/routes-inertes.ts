@@ -184,7 +184,7 @@ export const repondeurInerte: DepsReglageRepondeur = {
   agents: { complet: async () => null },
   scenarios: { getById: async () => null, listResume: async () => [] },
   reglages: {
-    get: async () => ({ mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400 }),
+    get: async () => ({ mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, repondeurAgentPlage: 'toujours' }),
     setRepondeur: neDevraitPasEtreAppelee('setRepondeur'),
   },
   gatewayDisponible: false,

@@ -396,7 +396,7 @@ describe.skipIf(!url)('les demandes du Quantitatif > Performance', () => {
     const fil = () => creerControleDuFil({
     application: { demander: async () => 'demande' },
       depot: inbox,
-      reglages: { get: async () => ({ mbaEnabled: true, repondeurMode: 'mba', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, controlHandbackSeconds: null }) },
+      reglages: { get: async () => ({ mbaEnabled: true, repondeurMode: 'mba', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, controlHandbackSeconds: null, repondeurAgentPlage: 'toujours', timezone: 'Europe/Paris', businessHours: {} }) },
       repondeur: aucunRepondeur,
       delaiRepriseParDefautMs: DELAI_REPRISE_DEFAUT_MS,
       numeros: { getTenantPhoneNumberId: async () => 'pn-itest' , numeroBloque: numeroJamaisBloque, applicationReliee: async () => false },

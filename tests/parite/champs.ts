@@ -661,7 +661,14 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
 export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   // B10, Shopify (livraison 7f-2), voulu comme en 4b : l'agent qui relance un panier est annoncé `format: uuid`, le motif
   // de zod n'apprend rien au modèle, et la route refuse le reste.
-  'PUT /integrations/shopify/lignes/:evenement': ['agentId : motif non annoncé'],
+  // `preparer` (2026-12-31), voulu : un geste d'ÉCRAN. La fenêtre « Votre agent IA » de la console fait naître la relance
+  // éteinte pour montrer son scénario sous le dialogue ; depuis un outil, `set_shopify_message` pose déjà le message et
+  // l'agent d'une ligne sans l'allumer (`active: false`), et n'a aucun scénario à montrer.
+  'PUT /integrations/shopify/lignes/:evenement': ['agentId : motif non annoncé', 'preparer : absent de l’outil'],
+  // La plage de l'agent répondeur (0401, 2026-12-31), REPORTÉE (`todo.md`) : `set_default_responder` prépare un bouton du
+  // oui dont le choix entre dans une empreinte, et sa description régénère la doc, la vitrine et le plugin. D'ici là, un
+  // agent désigné depuis un outil garde la plage en vigueur (`plageEcrite`), et elle se règle dans la console.
+  'PUT /repondeur': ['plage : absent de l’outil'],
   // B10, livraison 4b, voulus. Un identifiant annoncé `format: uuid` (le motif de zod n'apprend rien au modèle) ; la clé
   // d'une variable, fermée pour `fiche` et `systeme`, libre pour `champ` (un champ de l'espace) : un schéma d'outil ne
   // sait pas dire « fermée ou libre », sa description renvoie aux listes de `list_connector_calls`, la route refuse le reste.

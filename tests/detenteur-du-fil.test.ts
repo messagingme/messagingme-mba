@@ -172,7 +172,7 @@ function monterBouton(o: {
   const fil = creerControleDuFil({
     application: { demander: async () => 'demande' },
     depot: memoire.depot,
-    reglages: { get: async () => ({ mbaEnabled: true, repondeurMode: 'mba', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, controlHandbackSeconds: null }) },
+    reglages: { get: async () => ({ mbaEnabled: true, repondeurMode: 'mba', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, controlHandbackSeconds: null, repondeurAgentPlage: 'toujours', timezone: 'Europe/Paris', businessHours: {} }) },
     repondeur: aucunRepondeur,
     delaiRepriseParDefautMs: DELAI_REPRISE_DEFAUT_MS,
     numeros: { getTenantPhoneNumberId: async () => (o.numero === undefined ? '1234840649713976' : o.numero) , numeroBloque: numeroJamaisBloque, applicationReliee: async () => false },

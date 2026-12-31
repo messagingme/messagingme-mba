@@ -12,6 +12,7 @@ import type { LigneHistorique } from '../agent/credits';
 import type { AccesCreditIa, EtatCreditIa } from '../agent/acces-credit';
 import type { PointDeCredit } from '../lib/serie-credit';
 import { choisirRepondeur, lireRepondeur, type ChoixRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
+import { PLAGES_AGENT } from '../repondeur/mode';
 
 /**
  * La fenêtre du suivi de consommation : trente jours, assez pour voir une tendance, assez court pour que
@@ -77,7 +78,8 @@ export interface AgentsRouteDeps extends DepsGestionAgents {
 export const corpsQuiRepond = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('mba') }),
   z.object({ mode: z.literal('equipe') }),
-  z.object({ mode: z.literal('agent'), agentId: z.string().max(100) }),
+  // `plage` (0401) : à toute heure, ou seulement espace fermé ; absente, celle en vigueur (`plageEcrite`).
+  z.object({ mode: z.literal('agent'), agentId: z.string().max(100), plage: z.enum(PLAGES_AGENT).optional() }),
   z.object({ mode: z.literal('scenario'), workflowId: z.string().max(100), delaiHeures: z.number().int().optional() }),
   z.object({ mode: z.literal('application'), adresseId: z.string().max(100) }),
 ]);
@@ -184,7 +186,7 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
     const tenant = espaceVerifie(req);
     const lu = corpsQuiRepond.safeParse(req.body ?? {});
     if (!lu.success) {
-      return reply.code(400).send({ error: 'mode requis : « mba », « equipe », « agent » avec agentId, « scenario » avec workflowId (et delaiHeures), ou « application » avec adresseId' });
+      return reply.code(400).send({ error: 'mode requis : « mba », « equipe », « agent » avec agentId (et plage : « toujours » ou « ferme »), « scenario » avec workflowId (et delaiHeures), ou « application » avec adresseId' });
     }
     const c = lu.data;
     const choix: ChoixRepondeur = c.mode === 'scenario'

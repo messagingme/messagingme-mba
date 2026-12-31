@@ -26,6 +26,7 @@ import { modeEffectif, type ModeRepondeur, type ReglageDuRepondeur } from '../..
 // Partagés avec la console (`web/lib/partage/repondeur-modes.ts`) : les modes, les bornes du délai, le mode effectif.
 export {
   MODES_REPONDEUR, estModeRepondeur, modeEffectif,
+  PLAGES_AGENT, PLAGE_AGENT_DEFAUT, estPlageAgent, plageEcrite, type PlageAgent,
   DELAI_SCENARIO_DEFAUT_S, DELAI_SCENARIO_MIN_S, DELAI_SCENARIO_MAX_S,
   DELAI_SCENARIO_HEURES_DEFAUT, DELAI_SCENARIO_HEURES_MIN, DELAI_SCENARIO_HEURES_MAX,
   type ModeRepondeur, type ReglageDuRepondeur,

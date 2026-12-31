@@ -241,6 +241,7 @@ export function monter(o: { offre?: Offre; publication?: Partial<DepsPublication
   const reglage = {
     mbaEnabled: false, repondeurMode: 'equipe' as ModeRepondeur, repondeurAgentId: null as string | null,
     repondeurWorkflowId: null as string | null, repondeurAdresseId: null as string | null, repondeurDelaiScenarioS: 86400,
+    repondeurAgentPlage: 'toujours' as 'toujours' | 'ferme',
   };
   const reglagesEcrits: string[] = [];
   const nonAttendu = (nom: string) => async (): Promise<never> => { throw new Error(`${nom} ne devrait pas être appelée`); };
