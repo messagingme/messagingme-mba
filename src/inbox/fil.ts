@@ -877,7 +877,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
           // 🔴 L'agent de l'espace hors de sa plage (0401) : à l'équipe SANS la marque d'escalade (décision de Julien du
           // 2026-12-31). Le client qui réécrit une fois l'espace fermé retrouve l'agent, passé le délai de reprise de
           // l'équipe (`repriseDue`, la garde du haut), la règle des autres répondeurs. L'agent qu'une campagne désigne,
-          // lui, répond à toute heure : sa voie est `agent`, pas celle-ci.
+          // lui, répond à toute heure : sa voie est `agent`, pas celle-ci. Sans marque, c'est le lot du balayage qui
+          // garde ce fil dans « À traiter » tant que l'équipe n'a pas répondu (`PgInboxStore.listHeldControl`).
           if (agentHorsPlage && designe === null) {
             await aLEquipe(CAUSES.ouvert);
             return;

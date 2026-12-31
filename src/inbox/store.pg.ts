@@ -1051,6 +1051,16 @@ export class PgInboxStore implements InboxStore {
      * Les escalades sortent du lot en SQL : elles s'accumulaient en tête du tri et pouvaient remplir les 500
      * places. La garde de `runControlSweep` reste le contrat.
      *
+     * 🔴 AGENT IA « SEULEMENT QUAND VOUS ÊTES FERMÉS » (0401, Julien, 2026-12-31) : CE QUE L'ÉQUIPE A DANS « À TRAITER »
+     * N'EN SORT PAS TOUT SEUL. Ouvert, la remise passe le message à l'équipe SANS la marque d'escalade, pour que
+     * l'agent reprenne le client qui réécrit une fois l'espace fermé, passé le délai (`voieDeLEspace`, `./fil.ts`). Sans
+     * marque, le balayage rendait le fil aux robots au bout du délai, et la conversation quittait « À traiter » sans
+     * que personne n'ait répondu. Dans un espace ainsi réglé, un fil de l'équipe qui attend une réponse sort donc du
+     * lot : le prédicat même du dossier (`ATTEND_UN_MESSAGE_SQL`), pas une copie. La première réponse de l'équipe ou
+     * son « Traité » l'y font revenir. La règle ne vit QUE dans cette requête : écartée en mémoire, la ligne resterait
+     * dans le lot à chaque passe. La remise ne change pas : c'est elle qui rend le fil à l'agent, à l'arrivée d'un
+     * message (`tests/integration/balayage-plage-agent.integration.test.ts`).
+     *
      * 🔴 UN PARCOURS EN COURS GARDE SON FIL (défaut mesuré chez MUTAC le 2026-11-19). La date de prise ne dit pas qu'un
      * scénario est actif : un scénario qui démarre sur un fil déjà à lui ne la remet pas à jour, et une conversation née
      * d'un envoi n'en a pas. Le fil partait donc à l'agent de Meta quelques secondes après l'envoi du template, et le
@@ -1062,8 +1072,12 @@ export class PgInboxStore implements InboxStore {
      */
     const res = await this.pool.query<{ tenant_id: string; wa_id: string; control_owner: ControlOwner; control_changed_at: Date | null; last_message_at: Date | null; escaladee: boolean }>(
       `select tenant_id, wa_id, control_owner, control_changed_at, last_message_at, escaladee_le is not null as escaladee
-       from conversations
+       from conversations c
        where (escaladee_le is null or control_owner <> 'app_human')
+         and not (c.control_owner = 'app_human' and ${ATTEND_UN_MESSAGE_SQL}
+                  and exists (select 1 from tenant_settings s
+                               where s.tenant_id = c.tenant_id
+                                 and s.repondeur_mode = 'agent' and s.repondeur_agent_plage = 'ferme'))
          and (control_owner <> 'app_workflow'
           or (
             $2::bigint > 0
@@ -1072,7 +1086,7 @@ export class PgInboxStore implements InboxStore {
               control_changed_at is null
               or control_changed_at < now() - make_interval(secs => $2::bigint / 1000.0)
             )
-            and not ${parcoursTientLeFilSql({ tenant: 'conversations.tenant_id', waId: 'conversations.wa_id', delaiMs: '$2::bigint' })}
+            and not ${parcoursTientLeFilSql({ tenant: 'c.tenant_id', waId: 'c.wa_id', delaiMs: '$2::bigint' })}
           ))
        order by control_changed_at nulls first
        limit $1`,

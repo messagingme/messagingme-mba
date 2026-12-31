@@ -9,7 +9,9 @@ import { SEMAINE_TYPE, bancDuFil, type OptionsBanc } from './banc-du-fil';
  *
  * 🔴 CE QUE CES CAS GARDENT.
  *  - Le passage à l'équipe « parce que c'est ouvert » ne pose PAS la marque d'escalade : le client qui réécrit une fois
- *    l'espace fermé retrouve l'agent, passé le délai de reprise de l'équipe (la règle des autres répondeurs).
+ *    l'espace fermé retrouve l'agent, passé le délai de reprise de l'équipe (la règle des autres répondeurs). Ce qui
+ *    garde alors la conversation dans « À traiter » tant que l'équipe n'a pas répondu, c'est le lot du balayage
+ *    (`tests/integration/balayage-plage-agent.integration.test.ts`).
  *  - L'agent qu'une CAMPAGNE désigne répond à toute heure : la plage est celle du répondeur de l'espace, pas la sienne.
  *  - Les exceptions du mode « Équipe » valent ici aussi : rien pour une redélivrance, une réaction, un contact muet ou un
  *    fil de test.
