@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2027-01-01 : trois corrections venues de messages de clients (connexion du numéro, page RGPD)
+
+Trois clients ont écrit le même jour ; chaque message a montré un manque chez nous. Aucune ligne de `src/` : la console et la vitrine
+partent au push, sans déploiement de l'API.
+
+- **« Connecter WhatsApp » posait ses questions avant de savoir.** Le statut du compte se lit chez Meta, une à quatre secondes : hors de
+  l'inscription, la page montrait d'ici là « Avez-vous un compte Meta Business ? » à un numéro déjà connecté, et son propriétaire croyait
+  devoir tout refaire. Elle dit « Chargement… » jusqu'à la réponse, et garde son repli quand le statut ne se lit pas (`compteIllisible`).
+  Le test guette la question à chaque changement de la page : un éclair suffit à inquiéter.
+- **L'erreur #3441067 de Meta n'était expliquée nulle part** (un autre compte Meta Business tient déjà le numéro). La page de connexion et
+  le dépannage de la vitrine la disent avec les mêmes mots : chercher à qui est ce compte par la Page Facebook reliée à l'application, puis
+  demander à son administrateur. Retirer la Page a peut-être débloqué un client, nous ne le savons pas : ce n'est pas écrit.
+- **La page RGPD taisait une durée** : après l'effacement d'un contact, la date et une empreinte de son numéro restent 25 mois
+  (`RETENTION_NUMEROS_EFFACES_JOURS`). La fiche d'aide le disait déjà ; l'annexe du DPA le dira à sa prochaine version.
+
 ## 2026-12-31 : du français restait dans la console en anglais, là où le nom naît côté serveur
 
 Signalé par Julien sur une capture : console en anglais, écran des automations Shopify, le scénario déplié s'intitulait
@@ -51,7 +66,8 @@ aux webhooks sortants, `message.sent_from_phone`, à partir du Solo, sans migrat
 - **Un manque de la console trouvé en chemin** : une adresse existante ne pouvait pas changer ses événements. Avec une seule adresse
   permise, un Solo aurait dû la supprimer et changer de secret pour cocher celui-ci.
 
-Reste l'essai réel : une réponse tapée sur un vrai téléphone relié, l'espace d'essai n'étant pas en coexistence.
+En production le 2027-01-01 (run 53071707607). Reste l'essai réel : une réponse tapée sur un vrai téléphone relié, l'espace d'essai n'étant
+pas en coexistence.
 
 ## 2026-12-31 : « En attente », le statut comme critère d'un scénario, et Team performance
 

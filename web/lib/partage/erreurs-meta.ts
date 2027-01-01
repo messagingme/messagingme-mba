@@ -66,6 +66,42 @@ export const NUMERO_DE_L_APPLICATION = {
   ],
 } as const;
 
+/**
+ * #3441067 : un autre compte Meta Business tient déjà le numéro. La table d'erreurs de Meta (« Embedded Signup errors »,
+ * relue le 2027-01-01) n'a que trois sorties : un administrateur de ce compte y donne accès, il en retire le numéro, ou la
+ * personne relie un autre numéro. Ce compte n'apparaît pas parmi les siens : un client l'a retrouvé par la Page Facebook
+ * reliée à son application (décembre 2026). Retirer la Page reste une piste, pas une promesse : elle ne s'écrit pas ici.
+ */
+export const NUMERO_D_UN_AUTRE_COMPTE = {
+  code: '3441067',
+  titre: {
+    fr: 'Meta refuse ce numéro : un autre compte Meta Business le tient déjà (#3441067)',
+    en: 'Meta refuses this number: another Meta Business account already holds it (#3441067)',
+  },
+  cause: {
+    fr: 'C’est souvent le compte d’un associé, d’une agence ou d’un ancien prestataire : il n’apparaît donc pas parmi les vôtres.',
+    en: 'It is often the account of a partner, an agency or a former provider, so it does not show among yours.',
+  },
+  sorties: [
+    {
+      fr: 'Cherchez à qui est ce compte : dans l’application WhatsApp Business, menu « Facebook et Instagram », voyez quelle Page Facebook est reliée, puis quel compte Meta Business possède cette Page.',
+      en: 'Find out whose account it is: in the WhatsApp Business app, “Facebook & Instagram” menu, see which Facebook Page is linked, then which Meta Business account owns that Page.',
+    },
+    {
+      fr: 'Demandez à un administrateur de ce compte de vous y donner accès, ou d’en retirer le numéro. Meta ne laisse personne d’autre le faire, nous compris.',
+      en: 'Ask an admin of that account to give you access to it, or to remove the number from it. Meta lets nobody else do it, us included.',
+    },
+    {
+      fr: 'En attendant, ne supprimez pas votre compte dans l’application : vos discussions seraient effacées.',
+      en: 'In the meantime, do not delete your account in the app: your chats would be erased.',
+    },
+    {
+      fr: 'Ou, pour relier un autre numéro, rouvrez la fenêtre et saisissez celui-là.',
+      en: 'Or, to connect another number, reopen the window and enter that one.',
+    },
+  ],
+} as const;
+
 /** Une aide d'erreur de la fenêtre : son code, son titre, sa cause et ses sorties ; `gardeLApplication` : la sortie est la coexistence. */
 export interface AideErreurMetaTexte {
   code: string;
@@ -78,6 +114,7 @@ export interface AideErreurMetaTexte {
 const AIDES: Readonly<Record<string, AideErreurMetaTexte>> = {
   [LIMITE_NUMEROS.code]: LIMITE_NUMEROS,
   [NUMERO_DE_L_APPLICATION.code]: NUMERO_DE_L_APPLICATION,
+  [NUMERO_D_UN_AUTRE_COMPTE.code]: NUMERO_D_UN_AUTRE_COMPTE,
   '3441070': { ...NUMERO_DE_L_APPLICATION, code: '3441070', titre: {
     fr: NUMERO_DE_L_APPLICATION.titre.fr.replace('#3441072', '#3441070'),
     en: NUMERO_DE_L_APPLICATION.titre.en.replace('#3441072', '#3441070'),

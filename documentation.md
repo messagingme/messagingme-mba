@@ -10582,6 +10582,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   (`NUMERO_DE_L_APPLICATION`, `web/lib/partage/erreurs-meta.ts`) ; l'état de la connexion le porte une heure
   (`numeroDeLApplication`, `PgAuditStore.derniereErreurFenetre`), et l'attente de Claude le fait relancer en coexistence,
   sauf si elle attend déjà dans ce mode.
+- **Un numéro tenu par un autre compte Meta Business** (#3441067, `NUMERO_D_UN_AUTRE_COMPTE`, même fichier) : la page et le dépannage de la
+  vitrine l'expliquent. Ni nous ni Claude n'y pouvons rien, donc aucune relance : seul un administrateur de ce compte y donne accès, ou en retire le numéro.
 - **L'e-mail d'aide à la connexion, au texte de l'échec** (`src/emails-produit/aide-connexion.ts`) : dès la première fenêtre
   de Meta qui n'aboutit pas, le balayage `aide-connexion-email` (worker, chaque minute) prend les espaces dont la
   dernière étape de fenêtre (`ETAPES_FENETRE`), autre qu'une connexion, a plus de trois minutes si elle dit un échec (`ECHECS_DITS`),

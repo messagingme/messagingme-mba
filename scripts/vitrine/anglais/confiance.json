@@ -161,6 +161,8 @@
  {"fr":"1&nbsp;an après la suppression","en":"1&nbsp;year after deletion"},
  {"fr":"Désinscriptions (STOP)","en":"Unsubscribes (STOP)"},
  {"fr":"3&nbsp;ans, pour ne plus jamais écrire à qui a dit stop","en":"3&nbsp;years, so we never write again to someone who said stop"},
+ {"fr":"Preuve d’effacement d’un contact","en":"Proof that a contact was erased"},
+ {"fr":"25&nbsp;mois&nbsp;: la date et une empreinte de son numéro, illisible sans notre clé","en":"25&nbsp;months: the date and a fingerprint of their number, unreadable without our key"},
  {"fr":"Sauvegardes","en":"Backups"},
  {"fr":"7&nbsp;jours au plus","en":"7&nbsp;days at most"},
  {"fr":"Contenu chez Meta (Cloud API)","en":"Content at Meta (Cloud API)"},

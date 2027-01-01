@@ -7,7 +7,7 @@
 // Meta) ; ce qui vient d'une fiche le dit, et `tests/vitrine-depannage.test.ts` tient chaque citation égale à sa source.
 import { FENETRE_BLOQUEE } from '../../web/lib/fenetre-meta';
 import { ETAPES_CARTE_META, WHATSAPP_ORDINAIRE } from '../../web/lib/partage/etapes-meta';
-import { LIMITE_NUMEROS } from '../../web/lib/partage/erreurs-meta';
+import { LIMITE_NUMEROS, NUMERO_D_UN_AUTRE_COMPTE } from '../../web/lib/partage/erreurs-meta';
 import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '../../web/lib/partage/etapes-numero-fourni';
 import { PAGES_SOURCES } from './aide-sources-textes';
 import { TEXTES_TUNNEL } from './tunnel-textes';
@@ -132,6 +132,14 @@ export const DEPANNAGE = {
       cause: LIMITE_NUMEROS.cause,
       remede: LIMITE_NUMEROS.sorties,
       lien: { libelle: { fr: 'Connecter mon numéro WhatsApp', en: 'Connect my WhatsApp number' }, href: NUMERO_CONSOLE },
+    },
+    {
+      // L'erreur #3441067 (deux clients en dix jours, 2027-01-01) : les mots de la page de connexion, elle aussi.
+      id: 'autre-compte-meta', ou: ['claude', 'console'],
+      titre: NUMERO_D_UN_AUTRE_COMPTE.titre,
+      cause: NUMERO_D_UN_AUTRE_COMPTE.cause,
+      remede: NUMERO_D_UN_AUTRE_COMPTE.sorties,
+      lien: { libelle: { fr: 'Nous écrire', en: 'Write to us' }, href: CONTACT },
     },
     {
       id: 'fenetre-bloquee', ou: ['claude', 'console'],

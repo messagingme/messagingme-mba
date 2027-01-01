@@ -162,6 +162,8 @@
  {"fr": "1&nbsp;an après la suppression", "pt": "1&nbsp;ano após a exclusão"},
  {"fr": "Désinscriptions (STOP)", "pt": "Descadastros (STOP)"},
  {"fr": "3&nbsp;ans, pour ne plus jamais écrire à qui a dit stop", "pt": "3&nbsp;anos, para nunca mais escrever para quem disse stop"},
+ {"fr":"Preuve d’effacement d’un contact","pt":"Comprovante de exclusão de um contato"},
+ {"fr":"25&nbsp;mois&nbsp;: la date et une empreinte de son numéro, illisible sans notre clé","pt":"25&nbsp;meses: a data e uma impressão digital do número, ilegível sem a nossa chave"},
  {"fr": "Sauvegardes", "pt": "Backups"},
  {"fr": "7&nbsp;jours au plus", "pt": "7&nbsp;dias no máximo"},
  {"fr": "Contenu chez Meta (Cloud API)", "pt": "Conteúdo na Meta (Cloud API)"},

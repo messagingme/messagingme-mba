@@ -172,8 +172,11 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       : tunnel && vue.agence === null && vue.offre === 'free' && formuleGardee === null && essaiOuvert === null);
   // L'essai lancé (le numéro connecté) : « Changer de formule » mène à la page Offre, où la formule se paie.
   const surChangerFormule = vue?.agence != null ? undefined : offreDite === 'free' || essaiEnAttente ? changerFormule : essai ? () => router.push('/offre') : undefined;
-  // Le temps de lire le compte et l'offre, rien : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède.
-  const formuleEnLecture = tunnel && isAdmin && !connecte && ((compte === null && !compteIllisible) || vue === undefined);
+  // Le statut se lit chez Meta, une à quatre secondes : d'ici là, aucune question. Un numéro déjà connecté se verrait sinon
+  // demander de tout refaire (ticket d'un client, 2027-01-01).
+  const compteEnLecture = isAdmin && compte === null && !compteIllisible;
+  // Dans le tunnel, l'offre aussi : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède, ni le titre.
+  const formuleEnLecture = tunnel && isAdmin && !connecte && (compteEnLecture || vue === undefined);
   /** Le premier écran d'un espace neuf : le bonjour et la langue avant la formule ; « Changer de formule » ne les redit pas. */
   const premierEcran = formuleAChoisir && !choisirFormule;
   /** Après une connexion, par la carte chez Meta comme par la ligne du partenaire : ses avertissements, puis le compte relu. */
@@ -293,7 +296,9 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
         </div>
       ) : !isAdmin ? (
         <p className="mt-6 text-sm text-ink-500">{t('Réservé aux admins de l’espace.', 'Workspace admins only.')}</p>
-      ) : formuleEnLecture ? null : formuleAChoisir && vue ? (
+      ) : formuleEnLecture ? null : compteEnLecture ? (
+        <p role="status" data-testid="compte-en-lecture" className="mt-6 text-sm text-ink-500">{t('Chargement…', 'Loading…')}</p>
+      ) : formuleAChoisir && vue ? (
         <ChoixOffre tenantId={tenantId} vue={vue} surFree={choisirFree} surEssai={surEssai} />
       ) : (
         <QuiRegleMeta

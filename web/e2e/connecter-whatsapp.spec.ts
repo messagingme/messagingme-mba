@@ -1576,6 +1576,30 @@ test.describe('sur un téléphone, par la redirection (2026-12-22)', () => {
     await expect(page.getByTestId('numero-connecte')).toContainText('+447700900123', { timeout: 8_000 });
   });
 
+  test('🔴 le temps de lire le statut chez Meta, aucune question : un numéro déjà connecté ne se voit jamais demander de tout refaire', async ({ page }) => {
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simulerNumeroFourni(page, { abonnement: null });
+    await page.route('**/api/backend/tenants/*/account-status', async (route) => {
+      await new Promise((r) => setTimeout(r, 1_500));
+      await route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ...SANS_NUMERO, hasNumber: true, phoneNumberId: 'pn1', number: '+447700900123', numberStatus: 'CONNECTED', coexistence: true }),
+      });
+    });
+    // Un éclair suffit à inquiéter : la première question est guettée à chaque changement de la page, pas à un instant choisi.
+    await page.addInitScript(() => {
+      const w = window as unknown as { questionVue: boolean };
+      w.questionVue = false;
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="carte-meta-choisir"], [data-testid="question-compte"]')) w.questionVue = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('compte-en-lecture')).toBeVisible();
+    await expect(page.getByTestId('numero-connecte')).toContainText('+447700900123');
+    expect(await page.evaluate(() => (window as unknown as { questionVue: boolean }).questionVue)).toBe(false);
+  });
+
   test('un numéro sans application garde la fenêtre de Meta : l’onglet ne part pas', async ({ page }) => {
     const departs: string[] = [];
     await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
