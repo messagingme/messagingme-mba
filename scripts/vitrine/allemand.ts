@@ -17,12 +17,13 @@ export const FRANCAIS_CITE_DE: readonly string[] = [
 ];
 
 /** Entre deux balises : ni espace avant « : ; ? ! », ni avant la virgule d'après un gras, et des guillemets allemands collés, là où le français entoure un lien ou un gras. */
-export const typographieDe = (h: string): string => h.replace(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)|>([^<]*)(?=<)/g,
+export const typographie = (ouvrant: string, fermant: string) => (h: string): string => h.replace(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)|>([^<]*)(?=<)/g,
   (_, bloc: string | undefined, t: string | undefined) => (bloc !== undefined ? bloc : `>${t!
     .replace(/(?:&nbsp;|\u00a0|\u202f)([:;?!])/g, '$1')
-    .replace(/«(?:&nbsp;|\u00a0|\u202f| )?/g, '„')
-    .replace(/(?:&nbsp;|\u00a0|\u202f| )?»/g, '“')}`))
+    .replace(/«(?:&nbsp;|\u00a0|\u202f| )?/g, ouvrant)
+    .replace(/(?:&nbsp;|\u00a0|\u202f| )?»/g, fermant)}`))
   .replace(/(<\/(?:code|strong|b|em|a)>) (?=[,.:;?!](?:\s|<))/g, '$1');
+export const typographieDe = typographie('„', '“');
 
 export const ALLEMAND: LangueTraduite<'de'> = {
   nom: 'Deutsch',

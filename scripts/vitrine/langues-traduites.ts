@@ -8,6 +8,7 @@ import { ORIGINE, lireDictionnaires, type Cible, type EntreeDe } from './fragmen
 import { JUMELLES } from './jumelles-en';
 import { ALLEMAND } from './allemand';
 import { ITALIEN } from './italien';
+import { INDONESIEN } from './indonesien';
 import { ESPAGNOL } from './espagnol';
 import { PORTUGAIS } from './portugais';
 import type { LangueDuSite } from './prix';
@@ -27,7 +28,7 @@ export interface LangueTraduite<K extends string> extends Cible<K> {
   menu?: Readonly<Record<string, readonly [string, string]>>;
 }
 
-export const TRADUITES: { readonly [K in CleTraduite]: LangueTraduite<K> } = { pt: PORTUGAIS, es: ESPAGNOL, de: ALLEMAND, it: ITALIEN };
+export const TRADUITES: { readonly [K in CleTraduite]: LangueTraduite<K> } = { pt: PORTUGAIS, es: ESPAGNOL, de: ALLEMAND, it: ITALIEN, id: INDONESIEN };
 export const CLES_TRADUITES = Object.keys(TRADUITES) as CleTraduite[];
 
 const symbole = (id: string): string => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;

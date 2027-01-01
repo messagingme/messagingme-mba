@@ -181,6 +181,30 @@ const TEXTES: Readonly<Record<LangueTableau, TextesTableau>> = {
       other: 'Tutti gli altri paesi',
     },
   },
+  id: {
+    titres: ['Negara penerima', 'Marketing', 'Utility, autentikasi, balasan', 'Harga per pesan dalam euro, tarif dasar Meta, berlaku sejak'],
+    mois: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+    date: (j, mois, a) => `${j} ${mois} ${a}`,
+    pays: {
+      AR: 'Argentina', BD: 'Bangladesh', BR: 'Brasil', CL: 'Cile', CO: 'Kolombia',
+      EG: 'Mesir', FR: 'Prancis', DE: 'Jerman', HK: 'Hong Kong', HU: 'Hungaria',
+      IN: 'India', ID: 'Indonesia', IL: 'Israel', IQ: 'Irak', IT: 'Italia',
+      KZ: 'Kazakhstan', KW: 'Kuwait', MY: 'Malaysia', MX: 'Meksiko', MA: 'Maroko',
+      NP: 'Nepal', NL: 'Belanda', NG: 'Nigeria', OM: 'Oman', PK: 'Pakistan',
+      PE: 'Peru', PL: 'Polandia', QA: 'Qatar', RO: 'Rumania', RU: 'Rusia',
+      SA: 'Arab Saudi', SG: 'Singapura', LK: 'Sri Lanka', ZA: 'Afrika Selatan', ES: 'Spanyol',
+      TR: 'Turki', UA: 'Ukraina', AE: 'Uni Emirat Arab', GB: 'Inggris Raya', north_america: 'Amerika Serikat dan Kanada',
+    },
+    regions: {
+      rest_of_western_europe: 'Negara lain di Eropa Barat (Swiss, Austria, Belgia…)',
+      rest_of_central_eastern_europe: 'Negara lain di Eropa Tengah dan Timur (Yunani, Bulgaria, Kroasia…)',
+      rest_of_africa: 'Negara lain di Afrika (Aljazair, Tunisia, Kenya…)',
+      rest_of_middle_east: 'Negara lain di Timur Tengah (Yordania, Lebanon, Bahrain, Yaman)',
+      rest_of_asia_pacific: 'Negara lain di Asia Pasifik (Jepang, Australia, Filipina…)',
+      rest_of_latin_america: 'Negara lain di Amerika Latin (Ekuador, Kosta Rika, Uruguay…)',
+      other: 'Semua negara lain',
+    },
+  },
 
 };
 

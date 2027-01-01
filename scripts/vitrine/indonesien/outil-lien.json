@@ -1,0 +1,15 @@
+[
+  {"fr":"Non. Le lien marche avec n’importe quel numéro WhatsApp. Pour répondre à plusieurs, ou laisser un agent IA répondre, il faut l’API officielle : c’est ce que branche Messaging Me.","id":"Tidak. Tautan ini berfungsi dengan nomor WhatsApp apa pun. Untuk membalas bersama tim, atau membiarkan agen AI membalas, diperlukan API resmi: itulah yang dihubungkan Messaging Me."},
+  {"fr":"C’est l’adresse officielle de WhatsApp pour ouvrir une conversation avec un numéro, sans l’enregistrer dans ses contacts. Elle marche sur téléphone comme sur ordinateur.","id":"Ini alamat resmi WhatsApp untuk membuka percakapan dengan sebuah nomor, tanpa menyimpannya di kontak. Berfungsi di ponsel maupun komputer."},
+  {"fr":"Créez gratuitement votre lien WhatsApp (wa.me), son QR code et une bulle WhatsApp pour votre site. Sans inscription, rien ne quitte votre navigateur.","id":"Buat link WhatsApp (wa.me) Anda secara gratis, lengkap dengan kode QR dan tombol WhatsApp untuk situs web. Tanpa pendaftaran, semuanya tetap di browser Anda."},
+  {"fr":"Votre numéro, et c’est prêt&nbsp;: le lien wa.me, son QR code à imprimer et une bulle WhatsApp à coller sur votre site. Sans inscription.","id":"Cukup nomor Anda, dan semuanya siap: link wa.me, kode QR untuk dicetak, dan tombol WhatsApp untuk ditempelkan di situs web. Tanpa pendaftaran."},
+  {"fr":"Non. Le lien, le QR code et la bulle se calculent dans votre navigateur. Rien n’est envoyé ni gardé.","id":"Tidak. Tautan, kode QR, dan tombolnya dibuat di browser Anda. Tidak ada yang dikirim atau disimpan."},
+  {"fr":"Générateur de lien WhatsApp, QR code et bulle pour votre site.","id":"Generator link WhatsApp, kode QR, dan tombol untuk situs web Anda."},
+  {"fr":"Générateur de lien WhatsApp gratuit · Messaging Me","id":"Generator link WhatsApp gratis · Messaging Me"},
+  {"fr":"Faut-il un compte WhatsApp Business ?","id":"Apakah perlu akun WhatsApp Business?"},
+  {"fr":"Qu’est-ce qu’un lien wa.me ?","id":"Apa itu link wa.me?"},
+  {"fr":"Le QR code expire-t-il ?","id":"Apakah kode QR punya masa berlaku?"},
+  {"fr":"Lien wa.me, QR code et bulle WhatsApp pour un site, générés dans le navigateur.","id":"Link wa.me, kode QR, dan tombol WhatsApp untuk situs web, dibuat di browser."},
+  {"contexte":"<strong data-o=\"tel-numero\">+33 6 12 34 56 78</strong>","id":"<strong data-o=\"tel-numero\">+62 812 3456 7890</strong>"},
+  {"contexte":"https://wa.me/33612345678","id":"https://wa.me/6281234567890"}
+]

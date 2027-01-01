@@ -643,7 +643,7 @@ describe('le tunnel du numéro WhatsApp', () => {
       // Julien, 2026-12-24 : le bouton vert était « Se connecter », qui ne sert qu'aux clients déjà inscrits.
       const verts = [...entete.matchAll(/<a class="bouton bouton-vert[^"]*" href="([^"]+)"/g)].map((m) => m[1]!);
       expect(verts.length, `${p} : le bouton du burger, celui du bureau`).toBe(2);
-      for (const u of verts) expect(u, p).toMatch(/^https:\/\/console\.messagingme\.app\/signup\?src=site-[a-z0-9-]+(&(amp;)?lang=(en|pt|es|de|it))?$/);
+      for (const u of verts) expect(u, p).toMatch(/^https:\/\/console\.messagingme\.app\/signup\?src=site-[a-z0-9-]+(&(amp;)?lang=(en|pt|es|de|it|id))?$/);
       // Julien, 2026-12-29 : « à la place on voit se connecter, c'est débile ». La connexion reste dans le burger et au pied.
       const connexion = /<a class="([^"]*)" href="https:\/\/console\.messagingme\.app\/login\?src=site-connexion/g;
       expect([...entete.matchAll(connexion)].map((m) => m[1]), p).toEqual(['burger-ligne']);

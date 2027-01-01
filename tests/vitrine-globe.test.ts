@@ -34,7 +34,7 @@ const globe = charger<Globe>('globe.js');
 const donnees = charger<{ PAS: number; CARTE: string; LIEUX: Record<string, [number, number, string]> }>('donnees.js');
 const plat = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
-const PAGES = ['nos-clients-dans-le-monde/index.html', 'en/our-customers-worldwide/index.html', 'pt/nossos-clientes-no-mundo/index.html', 'es/nuestros-clientes-en-el-mundo/index.html', 'de/unsere-kunden-weltweit/index.html', 'it/i-nostri-clienti-nel-mondo/index.html'];
+const PAGES = ['nos-clients-dans-le-monde/index.html', 'en/our-customers-worldwide/index.html', 'pt/nossos-clientes-no-mundo/index.html', 'es/nuestros-clientes-en-el-mundo/index.html', 'de/unsere-kunden-weltweit/index.html', 'it/i-nostri-clienti-nel-mondo/index.html', 'id/pelanggan-kami-di-seluruh-dunia/index.html'];
 
 describe('la table des pays', () => {
   it('🔴 a un lieu pour chaque pays qu’un numéro peut désigner : sinon un client n’allumerait rien, sans erreur', () => {

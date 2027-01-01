@@ -411,5 +411,6 @@
   {"fr":"Pour chaque numéro connecté par l’API, nous demandons à Meta de garder le contenu des messages en Allemagne. Un numéro qui garde l’application WhatsApp Business suit le stockage par défaut de Meta.","de":"Für jede über die API verbundene Nummer bitten wir Meta, den Inhalt der Nachrichten in Deutschland zu speichern. Für eine Nummer, die die WhatsApp Business-App behält, gilt die Standardspeicherung von Meta."},
   {"fr":"30&nbsp;jours en formule Free ou Solo, 60&nbsp;jours en formule Pro, 90&nbsp;jours en offre Business&nbsp;; en Entreprise, la durée réglée avec vous","de":"30&nbsp;Tage im Free- oder Solo-Tarif, 60&nbsp;Tage im Pro-Tarif, 90&nbsp;Tage im Business-Tarif; bei Enterprise die mit Ihnen vereinbarte Dauer"},
   {"fr":"Irlande, contenu des messages stocké en Allemagne pour un numéro connecté par l’API","de":"Irland, Inhalt der Nachrichten in Deutschland gespeichert für eine über die API verbundene Nummer"},
-  {"fr":"RGPD","de":"DSGVO"}
+  {"fr":"RGPD","de":"DSGVO"},
+  {"fr":"IA","de":"KI"}
 ]

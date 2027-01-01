@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2027-01-01 : le site en indonésien (lot 6 des neuf langues)
+
+134 pages sous `/id/`, centre d'aide compris, générées depuis le français. Un visiteur d'Indonésie y arrive par son pays.
+
+- **Même méthode que l'italien** : 7 693 textes, tirés des dictionnaires espagnols et portugais réunis.
+- **Le détecteur de français est le plus simple des six** : l'indonésien s'écrit sans accent ni élision, donc un accent est du français oublié.
+- **Les prix de Meta donnés en exemple changent de sens** : en Indonésie un message marketing coûte moitié moins qu'en France (0,0341 €), un
+  utilitaire presque autant (0,0208 €). Chaque calcul d'exemple est refait, aucun n'est repris du français.
+
 ## 2027-01-01 : trois corrections venues de messages de clients (connexion du numéro, page RGPD)
 
 Trois clients ont écrit le même jour ; chaque message a montré un manque chez nous. Aucune ligne de `src/` : la console et la vitrine

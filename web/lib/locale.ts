@@ -64,7 +64,7 @@ export function langueDuNavigateur(langue: string | null | undefined): Langue | 
 }
 
 /** Les langues de la vitrine. Pour toute autre, ses liens `?lang=en` ne disent aucun choix : la page anglaise était la seule à lire. */
-const VITRINE: readonly Langue[] = ['fr', 'en', 'pt', 'es', 'de', 'it'];
+const VITRINE: readonly Langue[] = ['fr', 'en', 'pt', 'es', 'de', 'it', 'id'];
 
 export interface SourcesDeLangue {
   recherche: string;

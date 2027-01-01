@@ -72,6 +72,15 @@ export const BRANCHER_SON_IA = {
     '',
     'Il piano Free è gratuito, senza limiti di tempo, per 100 contatti; Meta fattura i suoi messaggi a parte. È l’API ufficiale di WhatsApp, per il numero di un’azienda: questo connettore non legge un account WhatsApp personale. In Claude Code e in Codex, un plugin collega lo stesso server e guida ogni passo.',
   ],
+  id: [
+    'Hubungkan AI Anda (ChatGPT, Claude, Codex, Cursor, Mistral, Perplexity, atau AI lain yang menerima konektor MCP):',
+    '',
+    `1. Tambahkan konektor MCP \`${ADRESSE_MCP}\`. Tidak ada yang perlu dipasang, tidak ada kunci yang perlu dibuat.`,
+    '2. Izinkan: sebuah halaman terbuka di browser, dengan Google, email Anda, atau kata sandi. Belum punya akun? Ruang kerja Anda dibuat saat itu juga, gratis.',
+    '3. Katakan “Hubungkan nomor WhatsApp saya”: AI Anda memberikan tautan, Anda membukanya dan mengikuti jendela Meta.',
+    '',
+    'Paket Free gratis, tanpa batas waktu, untuk 100 kontak; Meta menagih pesannya secara terpisah. Ini API WhatsApp resmi, untuk nomor sebuah bisnis: konektor ini tidak membaca akun WhatsApp pribadi. Di Claude Code dan Codex, sebuah plugin menghubungkan server yang sama dan memandu setiap langkah.',
+  ],
 } as const;
 
 /**

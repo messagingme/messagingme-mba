@@ -1,0 +1,14 @@
+[
+  {"contexte":"<a href=\"https://www.messagingme.fr/politique-de-confidentialite-messaging-me/\">Politique de confidentialité</a>","id":"<a href=\"https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/\" hreflang=\"en\">Kebijakan privasi</a>"},
+  {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">","id":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"id\">"},
+  {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">","id":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"id\">"},
+  {"contexte":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/livre-blanc-recruter-sur-whatsapp.pdf\" download>","id":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/white-paper-recruiting-on-whatsapp.pdf\" hreflang=\"en\" download>"},
+  {"contexte":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Bonjour%2C%20je%20viens%20du%20livre%20blanc%20Recruter%20sur%20WhatsApp\">","id":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Halo%2C%20saya%20sudah%20membaca%20white%20paper%20Recruiting%20on%20WhatsApp\">"},
+  {"contexte":"<label for=\"lb-fonction\">Fonction</label>","id":"<label for=\"lb-fonction\">Jabatan</label>"},
+  {"contexte":"/img/partage/developpeurs.jpg","id":"/img/partage/developers-en.jpg"},
+  {"contexte":"data-progression=\"Question {n} sur 9 au plus\" data-max=\"9\" data-fin=\"Votre chemin\"","id":"data-progression=\"Pertanyaan {n} dari paling banyak 9\" data-max=\"9\" data-fin=\"Jalur Anda\""},
+  {"contexte":"data-progression=\"Question {n} sur 7 au plus\" data-max=\"7\" data-fin=\"Votre chemin\"","id":"data-progression=\"Pertanyaan {n} dari paling banyak 7\" data-max=\"7\" data-fin=\"Jalur Anda\""},
+  {"contexte":"</svg>Campagnes et scénarios</span> Vos campagnes ouvrent des conversations. Vos scénarios y répondent.</h1>","id":"</svg>Kampanye dan skenario</span> Kampanye Anda membuka percakapan. Skenario Anda menjawabnya.</h1>"},
+  {"contexte":"</svg>Inbox partagée</span> Une seule Inbox pour toute votre équipe.</h1>","id":"</svg>Inbox bersama</span> Satu Inbox untuk seluruh tim Anda.</h1>"},
+  {"contexte":"</svg>Intégrations</span> Messaging Me se branche aux outils que vous utilisez déjà.</h1>","id":"</svg>Integrasi</span> Messaging Me terhubung ke sistem yang sudah Anda pakai.</h1>"}
+]
