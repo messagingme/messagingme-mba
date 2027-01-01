@@ -1,5 +1,19 @@
 # todo.md : backlog
 
+## 🟡 Le nom d'un scénario d'automation reste en français là où la console n'a que son nom (2026-12-31, aucun rouge)
+
+Suite des deux correctifs du 31 décembre (`nomDuScenario`, `nomDeCampagne`, journal du jour). `nomDuScenario` a besoin du
+RAYON du scénario pour ne traduire que le libellé d'une automation, jamais un nom saisi. Quatre endroits n'ont que le nom :
+
+- **Campagnes et l'historique d'un contact** : « Scenario “Commande expédiée” » dans une console en anglais, pour une
+  campagne lancée avec le scénario d'une automation, ce que le choix du scénario permet (`campaignSendLabel`,
+  `web/lib/format.ts` ; `ContactHistoryPanel`). Les lignes Shopify elles-mêmes n'y sont pas exposées : elles affichent
+  leur modèle.
+- **La recherche de blocs** (`/nodes`) et **« Aller à »** (`PanneauAllerA`) : `workflowName` tel quel.
+- Deux voies : faire porter le rayon par ces réponses de l'API (un champ neuf ne s'affiche que sur un signal de l'API),
+  ou reconnaître le libellé seul, au risque de traduire un scénario du Builder que quelqu'un a nommé « Commande expédiée ».
+- Une ligne « HubSpot · workflow · … » garde son nom, et c'est voulu : le mot est le même, la suite est une saisie.
+
 ## 🟡 La réponse du téléphone dans les webhooks : ce que le lot a laissé (2026-12-31)
 
 Plan `docs/superpowers/plans/2026-12-31-reponse-du-telephone-dans-les-webhooks.md`.

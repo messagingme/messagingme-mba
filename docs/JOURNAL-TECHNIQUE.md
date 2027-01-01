@@ -5,6 +5,40 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : du français restait dans la console en anglais, là où le nom naît côté serveur
+
+Signalé par Julien sur une capture : console en anglais, écran des automations Shopify, le scénario déplié s'intitulait
+« Commande expédiée ». Aucun texte d'interface n'avait été oublié. Le nom venait de la BASE : le serveur nomme en français
+le scénario d'une automation Shopify ou WooCommerce (`NOM_DU_SCENARIO`, `NOM_DU_SCENARIO_WOO`) et la ligne de Campagnes de
+chaque message d'automation (« Shopify · commande expédiée · #1002 », « WooCommerce · commande payée · #57 »,
+« HubSpot · étape · … »), et la console affichait ces noms tels quels dans toutes ses langues.
+
+- **Ces noms ne se réécrivent pas en base** : l'attribution des ventes reconnaît la ligne d'une automation par son nom
+  (`PREFIXE_LIGNE_SHOPIFY`, `LIGNE_RELANCE_PANIER`), et des lignes déjà écrites le portent. La console les traduit donc à
+  l'affichage, par deux fonctions qui reconnaissent le motif exact que le serveur pose et laissent tout le reste :
+  `nomDuScenario` (`web/lib/api/scenarios.ts`, commit `a5eb4251c`) et `nomDeCampagne` (`web/lib/nom-de-campagne.ts`,
+  commit `c30a7707b`). La marque, le numéro de commande et un nom saisi (un scénario du Builder, une ligne HubSpot, une
+  campagne que quelqu'un a appelée « Commande expédiée ») ne bougent pas ; en français, le nom ressort à la lettre.
+- **Aucun texte neuf à traduire** : les libellés réutilisent des paires déjà présentes dans les dictionnaires, et le
+  compte de `npm run console:langues` n'a pas bougé. Hors du français, le libellé du dictionnaire sert tel quel, sans
+  passage en minuscules (les noms allemands, le « İ » turc).
+- **Où** : le titre du scénario déplié, la liste des scénarios, le choix du scénario d'une campagne, les tableaux et
+  l'Inbox pour la première ; Campagnes (liste, détail, confirmations), les cartes et les filtres d'Analytics, l'historique
+  d'un contact, les erreurs de livraison et leur export pour la seconde.
+- **Ce qui tient l'accord** entre ce que le serveur pose et ce que la console reconnaît : `tests/shopify-ligne-agent.test.ts`
+  (le nom du scénario) et `tests/campagnes-nom-de-ligne.test.ts` (le nom de la ligne), qui importent les constantes des
+  DEUX côtés. Vérifiés dans les deux sens : un libellé changé côté serveur (« commande envoyée ») rend le second rouge, la
+  traduction neutralisée côté console aussi. `LIBELLE` (`src/shopify/traitement.ts`) est exporté pour ce test, sans
+  changement de comportement.
+- **La mesure du soir** : sur le poste saturé, la suite entière a rendu une vingtaine de rouges locaux, des dépassements
+  de délai et la dérive des dépendances empruntées à l'arbre partagé (zod et fastify en retard sur le verrou). Les
+  dépassements rejoués seuls passent, sauf `tests/worker-import.test.ts`, dont le délai de 30 s est écrit dans le test :
+  rouge avec le lot ET sans lui, donc le poste. La CI des deux commits est verte, job par job.
+- **En production** : la console par Vercel, à chaque push ; côté serveur, l'`export` est parti avec le déploiement commun
+  d'un lot voisin (run 53046647088, `migration=aucune`).
+- **Ce qui reste** : l'écran réel n'a pas été regardé (essai inscrit à la liste des essais réels), et le nom d'un
+  scénario d'automation reste en français là où la console n'a que son nom, sans son rayon (`todo.md`).
+
 ## 2026-12-31 : l'outil du client sait qu'on a répondu depuis le téléphone (Solo)
 
 Plan `docs/superpowers/plans/2026-12-31-reponse-du-telephone-dans-les-webhooks.md`. Demandé par plusieurs clients : leur numéro reste dans
