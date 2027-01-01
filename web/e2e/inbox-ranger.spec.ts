@@ -42,6 +42,10 @@ async function monter(page: import('@playwright/test').Page, opts: {
 } = {}) {
   const appels = opts.appels ?? [];
   const owner = opts.controlOwner ?? 'app_workflow';
+  // 🔴 LE FAUX SERVEUR SE SOUVIENT DE « TRAITÉ ». Après le geste, l'écran recharge la liste, et la conversation ouverte la suit
+  // (`ouverteApresRechargement`) : une liste qui rendrait encore l'ancien état retirerait la pastille posée par le geste, qui ne
+  // vivrait alors que le temps de ce rechargement, et l'essai passerait ou non selon la vitesse de la machine.
+  let traitee = opts.traitee === true;
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
   await page.route('**/api/backend/**', async (route) => {
     const req = route.request();
@@ -51,7 +55,7 @@ async function monter(page: import('@playwright/test').Page, opts: {
     if (/\/conversations\/counts/.test(url)) return json(COMPTEURS);
     if (/\/(signaler|ne-plus-signaler)$/.test(url)) return json({ signalee: true });
     if (/\/(urgent|ne-plus-urgent)$/.test(url)) return json({ urgente: true });
-    if (/\/(traiter|ne-plus-traiter)$/.test(url)) return json({ traitee: true });
+    if (/\/(traiter|ne-plus-traiter)$/.test(url)) { traitee = /\/traiter$/.test(url); return json({ traitee: true }); }
     if (/\/prendre$/.test(url)) return json({ controlOwner: 'app_human' });
     if (/\/(archive|unarchive)$/.test(url)) return json({ archived: true });
     if (/\/mettre-en-attente$/.test(url)) {
@@ -67,7 +71,7 @@ async function monter(page: import('@playwright/test').Page, opts: {
     if (/\/c1\/messages(\?|$)/.test(url)) return json({ ...THREAD, controlOwner: owner, messages: url.includes('afterId') ? [] : opts.messages ?? [] });
     if (/\/conversations\?|\/conversations$/.test(url)) {
       return json({ conversations: [{
-        ...CONV, controlOwner: owner, signaleeMain: opts.signaleeMain === true, traitee: opts.traitee === true,
+        ...CONV, controlOwner: owner, signaleeMain: opts.signaleeMain === true, traitee,
         urgente: opts.urgente === true,
         ...(opts.enAttente === undefined ? {} : { enAttente: opts.enAttente }),
         ...(opts.sansMessage === true ? { lastPreview: null } : {}),
