@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { INSTRUCTIONS_MCP, instructionsMcp, refusDuPlafondDuJour, traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
 import { BlocsMcp } from '../src/mcp/saisie';
 import type { DepsMcp, OutilMcp } from '../src/mcp/outils';
@@ -85,8 +85,18 @@ function monter(o: { offre?: 'base' | 'solo' | 'pro'; agence?: Agence; offreIlli
 const appeler = async (ctx: ContexteMcp, nom: string, deps = monter()): Promise<Resultat> =>
   resultatDe(await traiterMessage(deps, { ...ctx, outils: OUTILS_D_ESSAI }, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: nom, arguments: {} } }));
 const textes = (r: Resultat): string[] => r.content.flatMap((b) => (b.type === 'text' && typeof b.text === 'string' ? [b.text] : []));
-const ouvrir = async (deps: DepsMcp, ctx: ContexteMcp = CLE): Promise<string> =>
-  (resultatDe(await traiterMessage(deps, ctx, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })) as unknown as { instructions: string }).instructions;
+/**
+ * 🔴 `initialize` lit l'heure du poste, et la phrase des plafonds dépend du jour (le plafond du mois s'applique dès le 1er janvier
+ * 2027). L'horloge est donc figée en janvier 2027 le temps de l'appel : ce que ces cas lisent ne dépend pas du jour où ils tournent.
+ */
+const ouvrir = async (deps: DepsMcp, ctx: ContexteMcp = CLE): Promise<string> => {
+  const horloge = vi.spyOn(Date, 'now').mockReturnValue(JANVIER);
+  try {
+    return (resultatDe(await traiterMessage(deps, ctx, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })) as unknown as { instructions: string }).instructions;
+  } finally {
+    horloge.mockRestore();
+  }
+};
 
 describe('les instructions du serveur disent les plafonds à toute IA qui ouvre sa session', () => {
   it('🔴 les valeurs de la Free et du Solo, lues dans la grille, puis la première formule sans plafond par jour', async () => {
@@ -175,7 +185,7 @@ describe('les instructions du serveur disent les plafonds à toute IA qui ouvre 
       for (const offre of ['base', 'solo'] as const) {
         const lues = await ouvrir(monter({ offre }));
         expect(lues.startsWith(`${INSTRUCTIONS_MCP} `), offre).toBe(true);
-        expect(lues, offre).toContain('Free allows 100 calls an hour and 1,000 a day');
+        expect(lues, offre).toContain('Free allows 100 calls an hour, 1,000 a day and 10,000 a month');
         expect(lues, offre).toContain('only a higher plan raises these limits.');
       }
       // Un Pro n'a pas de plafond du jour : rien à lui dire.
@@ -206,7 +216,7 @@ describe('les instructions du serveur disent les plafonds à toute IA qui ouvre 
       expect(lues).toContain('another plan raises these limits.');
       expect(lues).not.toMatch(/Solo allows|Free allows|from Pro up|get_plan gives/);
       // Un autre client garde la phrase entière.
-      expect(await ouvrir(monter())).toContain('Solo allows 250 calls an hour and 5,000 a day');
+      expect(await ouvrir(monter())).toContain('Solo allows 250 calls an hour, 5,000 a day and 50,000 a month');
     });
   });
 });

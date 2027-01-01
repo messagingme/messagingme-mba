@@ -248,12 +248,17 @@ describe('le plafond de l’offre (spec offres v2)', () => {
 });
 
 describe('le COMPTE : ses numéros partagent les fenêtres (lot 2 des comptes)', () => {
+  /**
+   * 🔴 Les cas qui LISTENT les clés figent l'horloge (`horloge()`, un 15 du mois) : `lister` ne rend que les fenêtres ouvertes depuis
+   * deux jours, et celle du MOIS s'ouvre le 1er. À l'heure du poste, la clé du mois entrerait dans la liste le 1er et le 2 de chaque mois.
+   */
   /** P et B : deux numéros du même compte, B ajouté ; tout autre espace est seul. */
   const duCompte: SourceLimitesApi = { limitesApi: async (t) => ({ ...DROITS.base.limites, compte: t === 'B' ? 'P' : t }) };
 
   it('🔴 la minute, l’heure et le jour se comptent sur le principal : le 31e appel de la minute est refusé, d’où qu’il vienne', async () => {
-    const compteur = new CompteurDebitMemoire();
-    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte);
+    const h = horloge();
+    const compteur = new CompteurDebitMemoire(h.now);
+    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte, h.now);
     for (let i = 0; i < 20; i += 1) expect((await appel(p, 'P')).ok).toBe(true);
     for (let i = 0; i < 10; i += 1) expect((await appel(p, 'B')).ok).toBe(true);
     expect((await appel(p, 'B')).statusCode).toBe(429);
@@ -272,8 +277,9 @@ describe('le COMPTE : ses numéros partagent les fenêtres (lot 2 des comptes)',
   });
 
   it('🔴 un webhook entrant d’un numéro ajouté compte dans l’heure et le jour du COMPTE, sans la minute', async () => {
-    const compteur = new CompteurDebitMemoire();
-    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte);
+    const h = horloge();
+    const compteur = new CompteurDebitMemoire(h.now);
+    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte, h.now);
     const { reply } = fauxReply();
     expect(await p.consommer('B', reply, 'webhook')).toBe(true);
     const cles = (await compteur.lister('api.', 2 * 86_400_000)).map((l) => l.cle.replace(/\|\d{4}-\d{2}-\d{2}$/, '|JOUR')).sort();
