@@ -12,7 +12,7 @@
    * Le taux de conversion en dollars : le taux de référence de la BCE, daté, à rafraîchir avec la grille (chaque
    * trimestre, `npm run vitrine:grille`). La conversion est une indication : Meta facture dans la devise du compte.
    */
-  var USD_PAR_EUR = { taux: 1.0733, le: '2026-12-15' };
+  var USD_PAR_EUR = { taux: 1.0585, le: '2026-12-31' };
 
   /** Un montant en micro-euros, en euros ou en dollars (`USD`), en unités de cette devise. */
   function enDevise(microEuros, devise) { return microEuros / 1e6 * (devise === 'USD' ? USD_PAR_EUR.taux : 1); }

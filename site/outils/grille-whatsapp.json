@@ -1,5 +1,5 @@
 {
- "enVigueurLe": "2026-10-01",
+ "enVigueurLe": "2027-01-01",
  "marches": {
   "AR": {
    "pays": [
@@ -52,9 +52,9 @@
    ],
    "prix": {
     "marketing": 10400,
-    "utility": 800,
-    "authentication": 800,
-    "service": 800
+    "utility": 2000,
+    "authentication": 2000,
+    "service": 2000
    }
   },
   "EG": {
